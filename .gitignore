@@ -1,0 +1,24 @@
+# Virtual Environment & Python Caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Generated Artifacts & Plot Output Images
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.log
+
+# IDE & Operating System
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Temporary Files
+/tmp/
