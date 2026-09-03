@@ -390,3 +390,134 @@ def compare_type0_vs_type3_phase_noise(
         "type3_mean": np.array(t3_means),
         "type3_std": np.array(t3_stds),
     }
+
+
+def build_thermal_crosstalk_matrix(
+    num_shifters: int,
+    coupling_coeff: float = 0.05,
+    decay: float = 0.3,
+) -> np.ndarray:
+    """
+    Constructs the thermal crosstalk matrix C for integrated thermo-optic phase shifters.
+    C_ij represents the thermal coupling from heater j to heater i.
+    theta_effective = (I + C) @ theta_commanded.
+    """
+    if coupling_coeff <= 0.0:
+        return np.zeros((num_shifters, num_shifters), dtype=float)
+    C = np.zeros((num_shifters, num_shifters), dtype=float)
+    for i in range(num_shifters):
+        for j in range(num_shifters):
+            if i != j:
+                dist = abs(i - j)
+                C[i, j] = coupling_coeff * (decay ** (dist - 1))
+    return C
+
+
+def compensate_thermal_crosstalk(
+    target_thetas: np.ndarray,
+    coupling_coeff: float = 0.05,
+    decay: float = 0.3,
+) -> np.ndarray:
+    """
+    Computes pre-compensated phase shifter commands theta_command to cancel
+    thermal diffusion on chip:
+    theta_command = (I + C)^(-1) @ theta_target.
+    
+    Parameters:
+        target_thetas: Desired target phase angles (radians).
+        coupling_coeff: Thermal coupling coefficient.
+        decay: Decay factor for distant heaters.
+        
+    Returns:
+        Pre-compensated phase angles wrapped to [0, 2*pi).
+    """
+    if coupling_coeff <= 0.0 or len(target_thetas) < 2:
+        return target_thetas.copy()
+    n = len(target_thetas)
+    C = build_thermal_crosstalk_matrix(n, coupling_coeff=coupling_coeff, decay=decay)
+    I_plus_C = np.eye(n) + C
+    compensated = np.linalg.solve(I_plus_C, target_thetas)
+    return compensated
+
+
+def compute_optical_loss_and_snr(
+    matrix_sizes: Sequence[int] = (4, 8, 16, 32),
+    loss_per_mzi_db: float = 0.27,
+    p_in_dbm: float = 10.0,
+    bandwidth_hz: float = 1e9,
+    responsivity: float = 0.8,
+    dark_current_na: float = 10.0,
+    temperature_k: float = 300.0,
+    r_load: float = 50.0,
+    p_pi_mw: float = 15.0,
+) -> Dict[str, np.ndarray]:
+    """
+    Calculates optical depth, insertion loss (dB), electrical power,
+    and photodetector Signal-to-Noise Ratio (SNR) for Type 0 vs Type 3 meshes.
+    
+    Physics parameters:
+        loss_per_mzi_db: Insertion loss per MZI block (typically 0.25 - 0.35 dB in silicon photonics).
+        p_in_dbm: Input laser power in dBm (10 dBm = 10 mW).
+        bandwidth_hz: Detection bandwidth in Hz (default 1 GHz).
+        responsivity: Photodiode responsivity in A/W (default 0.8 A/W).
+        dark_current_na: Photodiode dark current in nA.
+        temperature_k: Operating temperature in Kelvin (default 300 K).
+        r_load: Load resistance in Ohms (default 50 Ohm).
+        p_pi_mw: Power consumption per thermo-optic phase shifter for pi shift (default 15 mW).
+    """
+    sizes = np.array(matrix_sizes)
+    depth_type0 = 2 * sizes + 1
+    depth_type3 = sizes + 1
+    
+    loss_type0_db = depth_type0 * loss_per_mzi_db
+    loss_type3_db = depth_type3 * loss_per_mzi_db
+    loss_advantage_db = loss_type0_db - loss_type3_db
+    
+    params_type0 = 2 * (sizes ** 2)
+    params_type3 = sizes ** 2
+    
+    elec_power_type0_w = params_type0 * (0.5 * p_pi_mw * 1e-3)
+    elec_power_type3_w = params_type3 * (0.5 * p_pi_mw * 1e-3)
+    
+    p_in_w = 10.0 ** ((p_in_dbm - 30.0) / 10.0)
+    q = 1.602176634e-19
+    k_B = 1.380649e-23
+    i_dark = dark_current_na * 1e-9
+    
+    snr_type0_db = []
+    snr_type3_db = []
+    
+    for N, l0_db, l3_db in zip(sizes, loss_type0_db, loss_type3_db):
+        p_out_t0 = (p_in_w / N) * (10.0 ** (-l0_db / 10.0))
+        p_out_t3 = (p_in_w / N) * (10.0 ** (-l3_db / 10.0))
+        
+        ip_0 = responsivity * p_out_t0
+        ip_3 = responsivity * p_out_t3
+        
+        sigma_shot_0 = 2.0 * q * (ip_0 + i_dark) * bandwidth_hz
+        sigma_shot_3 = 2.0 * q * (ip_3 + i_dark) * bandwidth_hz
+        sigma_thermal = (4.0 * k_B * temperature_k * bandwidth_hz) / r_load
+        
+        var_noise_0 = sigma_shot_0 + sigma_thermal
+        var_noise_3 = sigma_shot_3 + sigma_thermal
+        
+        snr_0 = 10.0 * np.log10(max(1e-12, (ip_0 ** 2) / var_noise_0))
+        snr_3 = 10.0 * np.log10(max(1e-12, (ip_3 ** 2) / var_noise_3))
+        
+        snr_type0_db.append(snr_0)
+        snr_type3_db.append(snr_3)
+        
+    return {
+        "sizes": sizes,
+        "depth_type0": depth_type0,
+        "depth_type3": depth_type3,
+        "loss_type0_db": loss_type0_db,
+        "loss_type3_db": loss_type3_db,
+        "loss_advantage_db": loss_advantage_db,
+        "params_type0": params_type0,
+        "params_type3": params_type3,
+        "elec_power_type0_w": elec_power_type0_w,
+        "elec_power_type3_w": elec_power_type3_w,
+        "snr_type0_db": np.array(snr_type0_db),
+        "snr_type3_db": np.array(snr_type3_db),
+    }

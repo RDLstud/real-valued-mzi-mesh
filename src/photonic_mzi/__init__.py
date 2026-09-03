@@ -19,6 +19,9 @@ from .tolerance import (
     evaluate_thermal_crosstalk,
     evaluate_coupler_imbalance_robustness,
     compare_type0_vs_type3_phase_noise,
+    build_thermal_crosstalk_matrix,
+    compensate_thermal_crosstalk,
+    compute_optical_loss_and_snr,
 )
 
 __all__ = [
@@ -42,4 +45,7 @@ __all__ = [
     "evaluate_thermal_crosstalk",
     "evaluate_coupler_imbalance_robustness",
     "compare_type0_vs_type3_phase_noise",
+    "build_thermal_crosstalk_matrix",
+    "compensate_thermal_crosstalk",
+    "compute_optical_loss_and_snr",
 ]

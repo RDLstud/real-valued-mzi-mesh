@@ -92,3 +92,35 @@ def test_evaluate_phase_noise_and_dac():
     res_ct = evaluate_thermal_crosstalk(mesh, thetas, target, crosstalk_coeffs=[0.0, 0.05])
     assert len(res_ct["coeffs"]) == 2
     assert len(res_ct["corrs"]) == 2
+
+
+def test_thermal_crosstalk_compensation():
+    from photonic_mzi import build_thermal_crosstalk_matrix, compensate_thermal_crosstalk
+    
+    n = 8
+    c = 0.08
+    C = build_thermal_crosstalk_matrix(n, coupling_coeff=c, decay=0.3)
+    assert C.shape == (n, n)
+    assert np.all(np.diag(C) == 0.0)
+    assert np.isclose(C[0, 1], c)
+    assert np.isclose(C[1, 0], c)
+    
+    # Pre-compensation test: (I + C) @ theta_comp should reconstruct target
+    target = np.array([0.5, 1.2, 2.0, 0.8, 1.5, 0.3, 2.2, 1.1])
+    cmd = compensate_thermal_crosstalk(target, coupling_coeff=c, decay=0.3)
+    reconstructed = (np.eye(n) + C) @ cmd
+    assert np.allclose(target, reconstructed)
+
+
+def test_compute_optical_loss_and_snr():
+    from photonic_mzi import compute_optical_loss_and_snr
+    
+    res = compute_optical_loss_and_snr(matrix_sizes=[4, 8, 16])
+    assert len(res["sizes"]) == 3
+    # Type 3 depth should be N + 1, Type 0 should be 2N + 1
+    assert np.all(res["depth_type3"] == np.array([5, 9, 17]))
+    assert np.all(res["depth_type0"] == np.array([9, 17, 33]))
+    # Type 3 should have lower loss and higher SNR than Type 0
+    assert np.all(res["loss_type3_db"] < res["loss_type0_db"])
+    assert np.all(res["snr_type3_db"] > res["snr_type0_db"])
+    assert np.all(res["loss_advantage_db"] > 0.0)
