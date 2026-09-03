@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.optimize import minimize
-from typing import Tuple, Dict, Any
+from typing import Tuple, Dict, Any, Optional
 
 from .mesh_type0 import Type0MZIMesh
 from .mesh_type1 import Type1MZIMesh
@@ -102,6 +102,8 @@ def fit_target_matrix(
     max_iter: int = 200,
     alpha: float = 1.0,
     epsilon: float = 0.0,
+    init_thetas: Optional[np.ndarray] = None,
+    n_restarts: int = 1,
 ) -> Dict[str, Any]:
     """
     Fits an MZI mesh to a target real matrix T by optimizing phase shifters.
@@ -109,10 +111,12 @@ def fit_target_matrix(
     Parameters:
         T: Target real matrix of shape (N, N).
         mesh_type: 'type1', 'type2', or 'type3'.
-        method: Optimization algorithm ('scipy' [L-BFGS-B/SLSQP] or 'pso').
+        method: Optimization algorithm ('scipy' [L-BFGS-B] or 'pso').
         max_iter: Max iterations.
         alpha: MZI loss.
         epsilon: Coupler imbalance.
+        init_thetas: Optional initial phase vector (for warm-starting / in-situ tracking).
+        n_restarts: Number of random restarts for scipy optimizer (ignored if init_thetas is given).
         
     Returns:
         Dict with keys: 'thetas', 'M_actual', 'corr', 'loss'.
@@ -130,22 +134,31 @@ def fit_target_matrix(
         
     def loss_func(thetas):
         M_actual = mesh.forward(thetas)
-        # We want to maximize corr(T, M_actual), so loss is 1 - corr
         corr_val = figure_of_merit_corr(T, M_actual)
         return 1.0 - corr_val
         
     num_params = mesh.num_params
+    bounds = [(0.0, 2.0 * np.pi) for _ in range(num_params)]
     
     if method == "pso":
         pso = ParticleSwarmOptimizer(num_particles=40, seed=42)
         best_thetas, best_loss = pso.optimize(loss_func, num_params, max_iter=max_iter)
-    else:
-        # Scipy L-BFGS-B / Powell
-        init_thetas = np.random.uniform(0.0, 2.0 * np.pi, size=num_params)
-        bounds = [(0.0, 2.0 * np.pi) for _ in range(num_params)]
-        res = minimize(loss_func, init_thetas, bounds=bounds, method="L-BFGS-B", options={"maxiter": max_iter})
+    elif init_thetas is not None:
+        # Warm start from provided phases
+        res = minimize(loss_func, np.mod(init_thetas, 2.0 * np.pi), bounds=bounds, method="L-BFGS-B", options={"maxiter": max_iter})
         best_thetas = res.x
         best_loss = res.fun
+    else:
+        # Scipy multi-start
+        best_thetas = None
+        best_loss = float("inf")
+        runs = max(1, n_restarts)
+        for _ in range(runs):
+            x0 = np.random.uniform(0.0, 2.0 * np.pi, size=num_params)
+            res = minimize(loss_func, x0, bounds=bounds, method="L-BFGS-B", options={"maxiter": max_iter})
+            if res.fun < best_loss:
+                best_loss = res.fun
+                best_thetas = res.x
         
     M_actual = mesh.forward(best_thetas)
     corr_final = figure_of_merit_corr(T, M_actual)

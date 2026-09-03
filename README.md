@@ -2,7 +2,7 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-12%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-17%20passed-brightgreen.svg)](tests/)
 [![Paper DOI](https://img.shields.io/badge/DOI-10.34133%2Ficomputing.0047-orange.svg)](https://doi.org/10.34133/icomputing.0047)
 
 An open-source Python simulation framework and physical modeling toolkit for **Real-Valued Optical Matrix Computing** using simplified Mach-Zehnder Interferometer (MZI) meshes.
@@ -121,6 +121,16 @@ python examples/demo_matrices.py
 ### 3. Run Batch Fitting Simulations (Reproduces Paper Fig. 2B & 5A)
 ```bash
 python examples/run_matrix_simulations.py
+```
+
+### 4. Run Hardware Tolerance & Noise Benchmark Suite
+Run the individual dedicated physical experiments:
+
+```bash
+python examples/tolerance/1_phase_noise.py         # Test A: Jitter termico & Monte Carlo
+python examples/tolerance/2_coupler_imbalance.py   # Test B: Imperfezione dei coupler & In-situ tuning (Fig. 5A)
+python examples/tolerance/3_dac_quantization.py    # Test C: Risoluzione in bit dei DAC (4-16 bit)
+python examples/tolerance/4_type0_vs_type3.py      # Test D: Confronto architetturale Type 0 vs Type 3
 ```
 
 ---

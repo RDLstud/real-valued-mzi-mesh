@@ -14,9 +14,17 @@ class Type0MZIMesh:
 
     def __init__(self, size: int, alpha: float = 1.0, epsilon: float = 0.0):
         self.N = size
-        self.alpha = alpha
-        self.epsilon = epsilon
         self.num_params = 2 * (self.N ** 2)
+        self.alpha = (
+            np.full(self.num_params, float(alpha))
+            if np.isscalar(alpha)
+            else np.asarray(alpha, dtype=float)
+        )
+        self.epsilon = (
+            np.full(self.num_params, float(epsilon))
+            if np.isscalar(epsilon)
+            else np.asarray(epsilon, dtype=float)
+        )
 
     def forward(
         self,
@@ -51,11 +59,13 @@ class Type0MZIMesh:
                     ph = phis[idx]
                 else:
                     th, ph = 0.0, 0.0
+                a = self.alpha[idx] if idx < len(self.alpha) else 1.0
+                eps = self.epsilon[idx] if idx < len(self.epsilon) else 0.0
                 idx += 1
                 
                 T_pair = dual_mzi_matrix(
-                    th, ph, alpha=self.alpha, epsilon=self.epsilon, N=self.N, mode_indices=(r, r + 1)
+                    th, ph, alpha=a, epsilon=eps, N=self.N, mode_indices=(r, r + 1)
                 )
                 T_col = T_pair @ T_col
-            U = T_col @ U
+            U = T_col @ U # combining the column transformation into the overall unitary matrix
         return U

@@ -14,9 +14,17 @@ class Type1MZIMesh:
 
     def __init__(self, size: int, alpha: float = 1.0, epsilon: float = 0.0):
         self.N = size
-        self.alpha = alpha
-        self.epsilon = epsilon
         self.num_params = self.N ** 2
+        self.alpha = (
+            np.full(self.num_params, float(alpha))
+            if np.isscalar(alpha)
+            else np.asarray(alpha, dtype=float)
+        )
+        self.epsilon = (
+            np.full(self.num_params, float(epsilon))
+            if np.isscalar(epsilon)
+            else np.asarray(epsilon, dtype=float)
+        )
 
     def forward_coherent(self, thetas: np.ndarray) -> np.ndarray:
         """
@@ -30,14 +38,13 @@ class Type1MZIMesh:
             start_row = col % 2
             T_col = np.eye(self.N, dtype=complex)
             for r in range(start_row, self.N - 1, 2):
-                if idx < len(thetas):
-                    th = thetas[idx]
-                    idx += 1
-                else:
-                    th = 0.0
+                th = thetas[idx] if idx < len(thetas) else 0.0
+                a = self.alpha[idx] if idx < len(self.alpha) else 1.0
+                eps = self.epsilon[idx] if idx < len(self.epsilon) else 0.0
+                idx += 1
                 
                 T_pair = single_mzi_matrix(
-                    th, alpha=self.alpha, epsilon=self.epsilon, N=self.N, mode_indices=(r, r + 1)
+                    th, alpha=a, epsilon=eps, N=self.N, mode_indices=(r, r + 1)
                 )
                 T_col = T_pair @ T_col
             M_coh = T_col @ M_coh

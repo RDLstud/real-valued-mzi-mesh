@@ -13,15 +13,24 @@ class Type3MZIMesh:
     - Phase shifters: Exactly N^2 (energy floor).
     - Detection: Incoherent power subtraction (photodiode pair subtraction).
       M_type3[i, j] = |a_{i+1, j}|^2 - |a_{1, j}|^2, for i, j = 1..N.
+    - Halves the insertion loss and power consumption of conventional Type 0 SVD-based MZI meshes.
     """
 
     def __init__(self, size: int, alpha: float = 1.0, epsilon: float = 0.0):
         self.N = size
         self.dim = size + 1  # (N+1) optical channels
-        self.alpha = alpha
-        self.epsilon = epsilon
         self.num_params = self.N ** 2
         self.depth = self.N + 1
+        self.alpha = (
+            np.full(self.num_params, float(alpha))
+            if np.isscalar(alpha)
+            else np.asarray(alpha, dtype=float)
+        )
+        self.epsilon = (
+            np.full(self.num_params, float(epsilon))
+            if np.isscalar(epsilon)
+            else np.asarray(epsilon, dtype=float)
+        )
 
     def forward_coherent(self, thetas: np.ndarray) -> np.ndarray:
         """
@@ -36,14 +45,13 @@ class Type3MZIMesh:
             T_col = np.eye(self.dim, dtype=complex)
             
             for r in range(start_row, self.dim - 1, 2):
-                if idx < len(thetas):
-                    th = thetas[idx]
-                    idx += 1
-                else:
-                    th = 0.0
+                th = thetas[idx] if idx < len(thetas) else 0.0
+                a = self.alpha[idx] if idx < len(self.alpha) else 1.0
+                eps = self.epsilon[idx] if idx < len(self.epsilon) else 0.0
+                idx += 1
                 
                 T_pair = single_mzi_matrix(
-                    th, alpha=self.alpha, epsilon=self.epsilon, N=self.dim, mode_indices=(r, r + 1)
+                    th, alpha=a, epsilon=eps, N=self.dim, mode_indices=(r, r + 1)
                 )
                 T_col = T_pair @ T_col
                 
