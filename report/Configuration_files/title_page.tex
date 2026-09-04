@@ -1,0 +1,40 @@
+% Title page for Executive Summary - PoliMi
+\twocolumn[{
+  \begin{@twocolumnfalse}
+    \noindent
+    \begin{minipage}{0.52\textwidth}
+      \includegraphics[height=1.35cm]{logo_polimi_scritta}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.45\textwidth}
+      \raggedleft
+      {\scriptsize \scshape \textbf{POLITECNICO DI MILANO 1863}\\[1pt]
+      Scuola di Ingegneria Industriale\\e dell'Informazione}
+    \end{minipage}
+
+    \vspace{0.7cm}
+    {\color{bluePoli}\scshape\footnotesize Executive Summary of the Thesis}\par
+    \vspace{0.2cm}
+    {\LARGE \textbf{\color{bluePoli}\title}}\par
+    \vspace{0.3cm}
+    {\color{bluePoli}\scshape\footnotesize Laurea Magistrale in \course}\par
+    \vspace{0.5cm}
+
+    \noindent
+    \begin{tabular}{@{}ll}
+      \textbf{Author:} & \author \\[2pt]
+      \textbf{Advisor:} & \advisor \\[2pt]
+      \ifcsname firstcoadvisor\endcsname
+        \ifx\firstcoadvisor\empty\else
+          \textbf{Co-advisor:} & \firstcoadvisor \\[2pt]
+        \fi
+      \fi
+      \textbf{Academic year:} & \YEAR
+    \end{tabular}
+
+    \vspace{0.6cm}
+    \hrule
+    \vspace{0.7cm}
+  \end{@twocolumnfalse}
+}]
+\thispagestyle{plain}

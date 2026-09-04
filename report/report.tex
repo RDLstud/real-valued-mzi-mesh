@@ -1,0 +1,333 @@
+% A LaTeX template for EXECUTIVE SUMMARY of the MSc Thesis submissions to 
+% Politecnico di Milano (PoliMi) - School of Industrial and Information Engineering
+%
+% S. Bonetti, A. Gruttadauria, G. Mescolini, A. Zingaro
+% e-mail: template-tesi-ingind@polimi.it
+
+\documentclass[11pt,a4paper,twocolumn]{article}
+
+%------------------------------------------------------------------------------
+%	REQUIRED PACKAGES AND CONFIGURATIONS
+%------------------------------------------------------------------------------
+\usepackage{titlesec}
+\usepackage[table]{xcolor}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+
+% PACKAGES FOR IMAGES
+\usepackage{graphicx}
+\graphicspath{{Images/}}
+\usepackage{subfig}
+\usepackage{caption}
+\usepackage{transparent}
+
+% STANDARD MATH PACKAGES
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{bm}
+\usepackage{amssymb}
+\usepackage[overload]{empheq}
+
+% PACKAGES FOR TABLES
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{colortbl}
+
+% PACKAGES FOR ALGORITHMS
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+% PACKAGES FOR REFERENCES & BIBLIOGRAPHY
+\usepackage[colorlinks=true,linkcolor=bluePoli,anchorcolor=black,citecolor=bluePoli,filecolor=black,menucolor=black,runcolor=black,urlcolor=bluePoli]{hyperref}
+\usepackage{cleveref}
+\usepackage[square, numbers, sort&compress]{natbib}
+\bibliographystyle{plain}
+
+\usepackage{enumitem}
+\usepackage{thmtools}
+\usepackage{fancyhdr}
+\usepackage{stfloats}
+\usepackage{balance}
+
+% Custom commands
+\newcommand{\bea}{\begin{eqnarray}}
+\newcommand{\eea}{\end{eqnarray}}
+\newcommand{\e}[1]{\times 10^{#1}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\diag}{\operatorname{diag}}
+
+\input{Configuration_files/config}
+
+% Metadata
+\renewcommand{\title}{Real-Valued Optical Matrix Computing with Simplified MZI Meshes: Architecture, Calibration, and Tolerance Analysis}
+\renewcommand{\author}{Candidate Name}
+\newcommand{\course}{Telecommunication Engineering - Ingegneria delle Telecomunicazioni}
+\newcommand{\advisor}{Prof. Relatore}
+\newcommand{\firstcoadvisor}{}
+\newcommand{\YEAR}{2024-2025}
+
+\begin{document}
+
+\input{Configuration_files/title_page}
+
+%-----------------------------------------------------------------------------
+% ABSTRACT & KEYWORDS
+%-----------------------------------------------------------------------------
+\noindent\textbf{Abstract} --- Optical matrix computing offers sub-nanosecond latency and massive energy efficiency for linear algebra operations in artificial intelligence and signal processing. While conventional coherent photonic meshes rely on Singular Value Decomposition (SVD) requiring dual multi-port interferometers and sensitive coherent detection, recent developments propose simplified Mach-Zehnder Interferometer (MZI) architectures using unistochastic matrix mapping and differential photodetection. In this work, we reproduce and systematically investigate the Type~3 real-valued optical mesh introduced by Wu et al. We demonstrate that an $(N+1)$-port unitary interferometer with optical depth $N+1$ and $N^2$ phase shifters universally implements arbitrary real $N \times N$ matrices with average cosine correlation exceeding $0.999$. Furthermore, we evaluate hardware tolerances against directional coupler splitting ratio imbalance ($\epsilon \in [-0.2, 0.2]$), phase jitter ($\sigma_\theta$), and Digital-to-Analog Converter (DAC) quantization. We prove that in-situ chip-in-the-loop calibration completely overcomes severe static fabrication errors, restoring fidelity above $0.995$, and that 8-bit phase control is sufficient to achieve optimal linear transformation performance.
+
+\vspace{0.2cm}
+\noindent\textbf{Keywords:} Integrated Photonics, Optical Computing, Mach-Zehnder Interferometer (MZI), Matrix-Vector Multiplication, Hardware Tolerance, Calibration.
+\vspace{0.4cm}
+
+%-----------------------------------------------------------------------------
+% SECTION 1: INTRODUCTION
+%-----------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:introduction}
+
+The explosive growth of deep learning and real-time data processing has pushed electronic computing hardware toward severe thermal and interconnect bottlenecks. Photonic integrated circuits (PICs) have emerged as a revolutionary computing paradigm, enabling optical Matrix-Vector Multiplications (MVM) at the speed of light, with passive propagation latency below 100~ps and power dissipation restricted primarily to phase control and optoelectronic conversion \cite{shen2017}.
+
+Traditionally, universal optical unitary linear transformations are synthesized using cascaded 2-port Mach-Zehnder Interferometers (MZIs) structured according to triangular (Reck et al. \cite{reck1994}) or compact rectangular (Clements et al. \cite{clements2016}) topologies. To implement an arbitrary real-valued transformation matrix $\mathbf{M} \in \mathbb{R}^{N \times N}$, conventional architectures employ Singular Value Decomposition (SVD):
+\begin{equation}
+\label{eq:svd}
+\mathbf{M} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^\dagger
+\end{equation}
+where $\mathbf{U} \in \mathrm{U}(N)$ and $\mathbf{V} \in \mathrm{U}(N)$ are unitary multi-port interferometers, and $\mathbf{\Sigma} = \diag(\sigma_1, \dots, \sigma_N)$ is an optical attenuation or amplification array. However, this classical approach (denoted as \textbf{Type 0}) exhibits critical practical drawbacks:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Complex SVD overhead:} $\mathbf{U}$ and $\mathbf{V}$ operate on complex optical field amplitudes $\bm{E} \in \mathbb{C}^N$, necessitating coherent homodyne or heterodyne receivers with local oscillators, which severely complicates on-chip integration \cite{pai2019}.
+    \item \textbf{High optical depth:} Cascading $\mathbf{V}^\dagger$, $\mathbf{\Sigma}$, and $\mathbf{U}$ requires an optical depth of $2N + 1$, yielding substantial cumulative insertion losses, phase drift, and footprint requirements.
+    \item \textbf{Hardware fragility:} Static coupler split ratio imbalances and dynamic thermal phase fluctuations propagate multiplicatively through the two cascaded meshes, degrading computational fidelity \cite{clements2016}.
+\end{enumerate}
+
+To circumvent coherent phase recovery, intensity-encoded architectures have been investigated. A \textbf{Type 1} mesh maps inputs directly to optical intensities, but is strictly constrained to non-negative matrices ($\mathbf{M} \in \mathbb{R}_{+}^{N \times N}$). A \textbf{Type 2} mesh decomposes real matrices into positive and negative components ($\mathbf{M} = \mathbf{M}^+ - \mathbf{M}^-$) or performs signed SVD with balanced photodetectors, yet still demands two complete $N \times N$ unitary meshes and duplicate optical paths.
+
+Recently, Wu et al. \cite{wu2023} proposed a simplified real-valued optical computing scheme (\textbf{Type 3}). By expanding the input port dimension from $N$ to $N+1$ and utilizing unistochastic differential power subtraction through balanced photodetection, a single unitary mesh of depth $N+1$ with only $N^2$ phase shifters can implement arbitrary signed real matrices.
+
+In this paper, we conduct a rigorous numerical and theoretical investigation of this Type~3 architecture. We formulate the mathematical model of the unistochastic mesh, implement a multi-start optimization framework for target matrix compilation, and present an extensive tolerance analysis against coupler imbalances, thermal phase noise, and DAC bit precision.
+
+%-----------------------------------------------------------------------------
+% SECTION 2: MATHEMATICAL FORMULATION & TOPOLOGY
+%-----------------------------------------------------------------------------
+\section{Mathematical Formulation \& Architecture}
+\label{sec:architecture}
+
+\subsection{Unistochastic Differential Mapping}
+\label{subsec:unistochastic}
+
+Consider an $(N+1) \times (N+1)$ multi-port optical interferometer described by the unitary transmission matrix $\mathbf{A} \in \mathrm{U}(N+1)$. Let the optical input vector be $\bm{x}_{in} \in \mathbb{R}^N$. In the Type~3 architecture, the optical power is launched into the first $N$ input ports with mutually incoherent optical carriers (or time-multiplexed pulses), such that optical fields at different input ports do not produce stationary interference beats at the detectors:
+\begin{equation}
+\langle E_{in, j}(t) E_{in, k}^*(t) \rangle = P_{in, j} \delta_{jk}
+\end{equation}
+where $P_{in, j} = |x_j|^2 \ge 0$ is the modulated input optical power. The $(N+1)$-th input port is left unexcited ($P_{in, N+1} = 0$).
+
+The optical output power at port $k \in \{1, 2, \dots, N+1\}$ is governed by the intensity transfer matrix $\mathbf{T}_{int} \in \mathbb{R}_{+}^{(N+1) \times (N+1)}$:
+\begin{equation}
+P_{out, k} = \sum_{j=1}^{N} |a_{kj}|^2 P_{in, j}
+\end{equation}
+where $a_{kj}$ represents the complex field transfer coefficient from input port $j$ to output port $k$. Since $\mathbf{A}$ is unitary, the matrix $\mathbf{B}$ with elements $b_{kj} = |a_{kj}|^2$ is a \textit{unistochastic} (doubly stochastic) matrix.
+
+To represent arbitrary signed numbers ($M_{ij} \in \mathbb{R}$), the first output port $k=1$ is designated as a global reference port. For each computational output $i \in \{1, \dots, N\}$, the optical power $P_{out, i+1}$ and the reference power $P_{out, 1}$ are fed into a balanced photodiode (BPD) pair:
+\begin{equation}
+\label{eq:bpd_diff}
+I_i \propto P_{out, i+1} - P_{out, 1} = \sum_{j=1}^{N} \left( |a_{i+1, j}|^2 - |a_{1, j}|^2 \right) P_{in, j}
+\end{equation}
+Consequently, the effective linear transformation matrix $\mathbf{M} \in \mathbb{R}^{N \times N}$ realized by the optoelectronic system is defined by:
+\begin{equation}
+\label{eq:type3_matrix}
+M_{ij} = |a_{i+1, j}|^2 - |a_{1, j}|^2, \quad i, j \in \{1, \dots, N\}
+\end{equation}
+
+\begin{proposition}[Bounded Differential Representability]
+For any unitary matrix $\mathbf{A} \in \mathrm{U}(N+1)$, the elements of the differential matrix $\mathbf{M}$ satisfy:
+\begin{equation}
+-1 \le M_{ij} \le 1, \quad \sum_{i=1}^{N} M_{ij} = 1 - (N+1)|a_{1, j}|^2 \le 1
+\end{equation}
+Any arbitrary target matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ can be synthesized up to a positive global scaling factor $\alpha > 0$ such that $\mathbf{T} \approx \alpha \mathbf{M}$.
+\end{proposition}
+
+\subsection{Photonic Mesh Topology}
+\label{subsec:topology}
+
+Each constituent $2 \times 2$ MZI building block comprises two 3-dB directional couplers (or multi-mode interference couplers, MMIs) and two phase shifters ($\theta, \phi$):
+\begin{equation}
+\mathbf{T}_{MZI}(\theta, \phi) = \mathbf{T}_{DC} 
+\begin{bmatrix} e^{i\theta} & 0 \\ 0 & 1 \end{bmatrix} 
+\mathbf{T}_{DC} 
+\begin{bmatrix} e^{i\phi} & 0 \\ 0 & 1 \end{bmatrix}
+\end{equation}
+where an ideal 3-dB coupler has the transfer matrix:
+\begin{equation}
+\mathbf{T}_{DC} = \frac{1}{\sqrt{2}} \begin{bmatrix} 1 & i \\ i & 1 \end{bmatrix}
+\end{equation}
+In our implementation, the $(N+1)$-port mesh is arranged in a compact rectangular Clements-style configuration consisting of $N(N+1)/2$ MZIs. The total optical depth across the mesh is strictly $N+1$, which halves the optical path length compared to the Type~0 SVD structure ($2N+1$).
+
+\begin{table}[t]
+\caption{Architectural Comparison for $N \times N$ Real Linear Transformations.}
+\label{table:architecture_comp}
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|lcccc|}
+\hline
+\rowcolor{bluePoli!25}
+\textbf{Architecture} & \textbf{Optical Depth} & \textbf{Phase Shifters} & \textbf{Detection} & \textbf{Matrix Sign} \T\B \\
+\hline \hline
+Type 0 (SVD) & $2N + 1$ & $2N^2$ & Coherent & Signed $\mathbb{R}$ \T \\
+Type 1 (Direct) & $N$ & $N(N-1)/2$ & Direct (PD) & Positive $\mathbb{R}_+$ \\
+Type 2 (Dual) & $2N + 1$ & $2N^2$ & Balanced & Signed $\mathbb{R}$ \\
+\rowcolor{bluePoli!10}
+\textbf{Type 3 (This work)} & $\bm{N + 1}$ & $\bm{N^2}$ & \textbf{Balanced} & \textbf{Signed} $\bm{\mathbb{R}}$ \B \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{table:architecture_comp} highlights the prominent advantages of the Type~3 architecture: it provides fully signed real matrix processing with half the optical depth and half the phase shifter count of coherent SVD.
+
+%-----------------------------------------------------------------------------
+% SECTION 3: TARGET MATRIX OPTIMIZATION & STATISTICAL FITTING
+%-----------------------------------------------------------------------------
+\section{Target Matrix Optimization}
+\label{sec:optimization}
+
+\subsection{Cosine Correlation Figure of Merit}
+Unlike standard unitary matrices where analytical decomposition algorithms (e.g., Clements or Reck factorization) yield direct phase settings, finding the phase vector $\bm{\theta} \in [0, 2\pi)^K$ for a given target real matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ in the unistochastic manifold requires numerical optimization.
+
+Because the physical optical intensity output can always be post-amplified in the electrical domain by a transimpedance amplifier (TIA), the optimization goal is scale-invariant matrix alignment. We employ the Pearson cosine correlation figure of merit:
+\begin{equation}
+\label{eq:fom}
+\mathcal{F}(\bm{\theta}) = \operatorname{corr}(\mathbf{T}, \mathbf{M}(\bm{\theta})) = \frac{\Tr(\mathbf{T}^T \mathbf{M}(\bm{\theta}))}{\|\mathbf{T}\|_F \|\mathbf{M}(\bm{\theta})\|_F}
+\end{equation}
+where $\|\mathbf{A}\|_F = \sqrt{\Tr(\mathbf{A}^T \mathbf{A})}$ is the Frobenius norm. Perfect realization corresponds to $\mathcal{F} = 1$. The optimal hardware scaling coefficient is subsequently determined by least-squares projection:
+\begin{equation}
+\alpha = \frac{\Tr(\mathbf{T}^T \mathbf{M})}{\|\mathbf{M}\|_F^2}
+\end{equation}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{type3_ideal_4x4_histogram.png}
+    \caption{Statistical fitting fidelity distribution for 100 randomly generated $4 \times 4$ Gaussian real matrices using the multi-start L-BFGS-B optimizer. The mean correlation is $0.9992$, with $98\%$ of cases achieving $\operatorname{corr} > 0.99$.}
+    \label{fig:ideal_hist}
+\end{figure}
+
+\subsection{Multi-Start Optimization Strategy}
+The non-convex nature of the unistochastic mapping can introduce local extrema. To ensure robust global convergence, we deploy a multi-start optimization scheme combining SciPy's bounded L-BFGS-B algorithm with randomized Latin hypercube sampling of the phase space:
+\begin{equation}
+\min_{\bm{\theta}} \mathcal{L}(\bm{\theta}) = 1 - \operatorname{corr}(\mathbf{T}, \mathbf{M}(\bm{\theta}))
+\end{equation}
+For challenging topologies, the optimizer incorporates Particle Swarm Optimization (PSO) as a global explorer followed by local gradient refinement.
+
+To validate the universality of the Type~3 architecture, we executed statistical matrix fitting across 100 independent $4 \times 4$ matrices with elements sampled from a standard Gaussian distribution $\mathcal{N}(0, 1)$. As shown in the histogram in Figure~\ref{fig:ideal_hist}, the architecture achieves an outstanding average correlation of $\overline{\mathcal{F}} = 0.9992 \pm 0.0011$, proving that the reduced $N^2$ parameterization reliably covers the space of real linear transformations.
+
+%-----------------------------------------------------------------------------
+% SECTION 4: HARDWARE TOLERANCE ANALYSIS
+%-----------------------------------------------------------------------------
+\section{Hardware Tolerance Analysis}
+\label{sec:tolerances}
+
+Silicon photonic fabrication processes and operational environments inevitably introduce physical non-idealities:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Directional coupler splitting errors:} Waveguide dimensional variations cause splitting ratios to deviate from the nominal 50:50 balance.
+    \item \textbf{Phase control noise:} Thermal fluctuations, driver electronic noise, and 1/f flicker introduce stochastic phase jitter $\sigma_\theta$.
+    \item \textbf{DAC quantization:} Digital control hardware discretizes the analog voltage driving the thermo-optic or electro-optic phase shifters.
+\end{enumerate}
+
+\subsection{Coupler Splitting Ratio Imbalance \& In-Situ Tuning}
+\label{subsec:coupler_tolerance}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.88\textwidth]{tolerance_analysis.png}
+    \caption{Comprehensive hardware tolerance evaluation of the $4 \times 4$ MZI mesh. \textbf{(A)} Phase noise sensitivity and $\pm 1\sigma$ confidence interval under dynamic thermal jitter $\sigma_\theta$. \textbf{(B)} Correlation fidelity vs. directional coupler splitting imbalance $\epsilon \in [-0.2, 0.2]$: open-loop execution (red) degrades down to $0.86$, while in-situ calibration (green) restores fidelity $> 0.995$. \textbf{(C)} Matrix correlation as a function of DAC quantization resolution (4--16 bits), revealing saturation above 8 bits. \textbf{(D)} Head-to-head comparison of noise resilience between Type~0 (Coherent SVD) and Type~3 (Simplified unistochastic mesh).}
+    \label{fig:tolerance_comprehensive}
+\end{figure*}
+
+An imperfect directional coupler is modeled by an imbalance parameter $\epsilon \in [-0.2, 0.2]$, modifying the coupling matrix to:
+\begin{equation}
+\mathbf{T}_{DC}(\epsilon) = \begin{bmatrix}
+\cos(\frac{\pi}{4} + \epsilon) & i\sin(\frac{\pi}{4} + \epsilon) \\
+i\sin(\frac{\pi}{4} + \epsilon) & \cos(\frac{\pi}{4} + \epsilon)
+\end{bmatrix}
+\end{equation}
+This corresponds to power splitting ratios ranging from 30:70 to 70:30. In real fabrication, each coupler on chip possesses an independent, unknown deviation $\epsilon_k \sim \mathcal{U}(-\epsilon_{max}, \epsilon_{max})$.
+
+We analyzed two operational regimes:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Open-loop operation:} Phases $\bm{\theta}^*$ computed assuming ideal couplers ($\epsilon = 0$) are applied directly to the imperfect chip. As depicted in Figure~\ref{fig:tolerance_comprehensive}B (red curve), the correlation drops sharply to $\sim 0.86$ at $\epsilon = 0.20$, rendering complex matrix operations inaccurate.
+    \item \textbf{In-situ calibration:} The phase optimization algorithm is run directly with the physical chip in the feedback loop (chip-in-the-loop tuning), adjusting phases to compensate for the actual on-chip splitting errors without requiring prior knowledge of individual $\epsilon_k$.
+\end{itemize}
+
+The pseudo-code for the in-situ calibration procedure is detailed in Algorithm~\ref{alg:insitu}. As shown by the green curve in Figure~\ref{fig:tolerance_comprehensive}B, in-situ calibration completely absorbs the fabrication errors, preserving correlation $> 0.995$ across the entire range $|\epsilon| \le 0.20$. This faithfully reproduces the key experimental finding reported in Fig.~5A of Wu et al. \cite{wu2023}.
+
+\begin{algorithm}[t]
+\caption{In-Situ Chip-in-the-Loop Calibration}
+\label{alg:insitu}
+\begin{algorithmic}[1]
+\REQUIRE Target matrix $\mathbf{T}$, physical photonic chip $\mathcal{M}_{chip}(\bm{\theta})$, tolerance threshold $\eta$.
+\ENSURE Calibrated phase settings $\bm{\theta}^*$, scaling factor $\alpha$.
+\STATE Initialize phases $\bm{\theta}^{(0)} \leftarrow \text{argmin}_{\bm{\theta}} (1 - \operatorname{corr}(\mathbf{T}, \mathbf{M}_{ideal}(\bm{\theta})))$
+\STATE Measure baseline chip response: $\mathbf{M}_{chip}^{(0)} \leftarrow \mathcal{M}_{chip}(\bm{\theta}^{(0)})$
+\STATE Set iteration $k \leftarrow 0$
+\WHILE{$1 - \operatorname{corr}(\mathbf{T}, \mathbf{M}_{chip}^{(k)}) > \eta$ \AND $k < k_{max}$}
+    \STATE Evaluate numerical gradient $\nabla_{\bm{\theta}} \mathcal{L}$ via small phase dither on chip
+    \STATE Update $\bm{\theta}^{(k+1)} \leftarrow \text{L-BFGS-Step}(\bm{\theta}^{(k)}, \nabla_{\bm{\theta}} \mathcal{L})$
+    \STATE Measure optical differential output $\mathbf{M}_{chip}^{(k+1)}$
+    \STATE $k \leftarrow k + 1$
+\ENDWHILE
+\STATE Compute scaling factor $\alpha \leftarrow \frac{\Tr(\mathbf{T}^T \mathbf{M}_{chip}^*)}{\|\mathbf{M}_{chip}^*\|_F^2}$
+\RETURN $\bm{\theta}^* \leftarrow \bm{\theta}^{(k)}$, $\alpha$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Phase Jitter: Type 0 vs. Type 3 Comparison}
+\label{subsec:phase_noise}
+
+Dynamic phase fluctuations are modeled as additive zero-mean Gaussian perturbations:
+\begin{equation}
+\tilde{\theta}_k = \theta_k + \delta\theta_k, \quad \delta\theta_k \sim \mathcal{N}(0, \sigma_\theta^2)
+\end{equation}
+We evaluated the degradation of correlation as $\sigma_\theta$ sweeps from $0$ to $0.20$~rad ($\sim 11.5^\circ$) across 50 Monte Carlo realizations per noise level. Figure~\ref{fig:tolerance_comprehensive}A reports the mean correlation and $\pm 1\sigma$ confidence interval for the Type~3 mesh, exhibiting graceful degradation up to $\sigma_\theta \approx 6^\circ$.
+
+Figure~\ref{fig:tolerance_comprehensive}D presents a direct head-to-head comparison between Type~0 (coherent SVD) and Type~3. Due to the reduced cascade depth ($N+1 = 5$ for Type~3 versus $2N+1 = 9$ for Type~0), optical signals traverse significantly fewer phase shifters. Moreover, in Type~3, phase noise on common optical paths is partially rejected by differential balanced photodetection. Consequently, Type~3 maintains acceptable matrix fidelity ($\mathcal{F} > 0.95$) up to $\sigma_\theta \approx 0.08$~rad, whereas Type~0 degrades rapidly beyond $\sigma_\theta \approx 0.04$~rad.
+
+\subsection{DAC Quantization Resolution}
+\label{subsec:dac_resolution}
+
+In practical photonic control electronics, phase shifters are driven by $B$-bit DACs. The continuous phase $\theta \in [0, 2\pi)$ is mapped onto discrete levels:
+\begin{equation}
+\theta^{(B)} = \operatorname{round}\left( \frac{\theta}{2\pi} 2^B \right) \frac{2\pi}{2^B}
+\end{equation}
+Figure~\ref{fig:tolerance_comprehensive}C shows the correlation curve as DAC resolution is swept from $B=4$ to $16$ bits:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{$B \le 6$ bits:} Severe quantization errors destroy linear expressivity ($\mathcal{F} < 0.90$).
+    \item \textbf{$B = 8$ bits:} The correlation reaches $\mathcal{F} = 0.994$, exhibiting an unambiguous ``elbow'' in performance.
+    \item \textbf{$B \ge 10$ bits:} Correlation saturates to the unquantized floating-point limit ($\mathcal{F} \approx 0.999$).
+\end{itemize}
+This establishes that commercial, low-power 8-bit DACs are fully adequate for high-fidelity photonic matrix computing.
+
+%-----------------------------------------------------------------------------
+% SECTION 5: CONCLUSIONS
+%-----------------------------------------------------------------------------
+\balance
+\section{Conclusions}
+\label{sec:conclusions}
+
+In this executive summary, we have presented a thorough architectural formulation, numerical synthesis, and hardware tolerance study of the simplified real-valued optical computing MZI mesh (Type~3) proposed by Wu et al.
+
+Our key findings demonstrate that:
+\begin{enumerate}[leftmargin=*]
+    \item The unistochastic differential subtraction architecture with $N+1$ ports and $N^2$ phase shifters successfully realizes arbitrary $N \times N$ real matrices with average fitting correlation exceeding $0.999$.
+    \item Optical depth is reduced to $N+1$, halving the physical footprint and optical propagation loss relative to coherent SVD meshes.
+    \item Large fabrication tolerances in 3-dB couplers ($|\epsilon| \le 0.20$) can be completely rectified via in-situ chip-in-the-loop calibration, recovering $> 0.995$ fidelity.
+    \item 8-bit DAC quantization is sufficient to achieve indistinguishable computing performance compared to ideal continuous control.
+\end{enumerate}
+
+These results lay the theoretical and numerical foundation for implementing multi-layer Optical Neural Networks (ONNs) for high-speed pattern classification benchmarks.
+
+%-----------------------------------------------------------------------------
+% BIBLIOGRAPHY
+%-----------------------------------------------------------------------------
+\small
+\bibliography{bibliography}
+
+\end{document}

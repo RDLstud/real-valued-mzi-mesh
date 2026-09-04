@@ -14,6 +14,12 @@ __pycache__/
 *.svg
 *.log
 
+# Whitelist report images needed for LaTeX compilation
+!report/Images/*
+!report/Images/**/*.png
+!report/Images/**/*.pdf
+!report/Images/**/*.eps
+
 # IDE & Operating System
 .vscode/
 .idea/
@@ -22,3 +28,16 @@ __pycache__/
 
 # Temporary Files
 /tmp/
+
+# LaTeX Build Artifacts
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.toc
+*.vrb
+*.out
