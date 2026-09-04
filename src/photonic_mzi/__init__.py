@@ -13,9 +13,10 @@ from .tolerance import (
     apply_phase_noise,
     apply_dac_quantization,
     generate_random_coupler_imperfections,
+    calibrate_in_situ,
+    evaluate_coupler_imbalance_robustness,
     evaluate_phase_noise,
     evaluate_dac_resolution,
-    evaluate_coupler_imbalance_robustness,
     compare_type0_vs_type3_phase_noise,
 )
 
@@ -34,8 +35,9 @@ __all__ = [
     "apply_phase_noise",
     "apply_dac_quantization",
     "generate_random_coupler_imperfections",
+    "calibrate_in_situ",
+    "evaluate_coupler_imbalance_robustness",
     "evaluate_phase_noise",
     "evaluate_dac_resolution",
-    "evaluate_coupler_imbalance_robustness",
     "compare_type0_vs_type3_phase_noise",
 ]

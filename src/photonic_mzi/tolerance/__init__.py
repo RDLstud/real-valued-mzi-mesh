@@ -1,11 +1,12 @@
 """
 Photonic Hardware Tolerance, Imperfection Modeling & Calibration Package
 ========================================================================
-Modular subpackage for:
-- noise: Thermal phase noise, DAC quantization, coupler random defects.
-- thermal: Thermal diffusion matrix, crosstalk modeling, pre-compensation.
-- link_budget: Optical insertion loss, electro-optical receiver noise, and SNR scalability.
-- calibration: In-situ calibration, experimental parameter sweeps, and Type 0 vs Type 3 benchmarks.
+
+Modules:
+- noise: Physical perturbation models (thermal phase noise, DAC quantization, coupler defects).
+- calibration: In-situ chip-in-the-loop tuning and coupler imbalance robustness (Wu et al. Fig. 5A).
+- sweeps: Parametric sensitivity evaluations (phase noise Monte Carlo, DAC bit-depth sweeps).
+- benchmark: Architectural comparisons (Type 0 Coherent SVD vs Type 3 Incoherent Simplified).
 """
 
 from .noise import (
@@ -14,9 +15,14 @@ from .noise import (
     generate_random_coupler_imperfections,
 )
 from .calibration import (
+    calibrate_in_situ,
+    evaluate_coupler_imbalance_robustness,
+)
+from .sweeps import (
     evaluate_phase_noise,
     evaluate_dac_resolution,
-    evaluate_coupler_imbalance_robustness,
+)
+from .benchmark import (
     compare_type0_vs_type3_phase_noise,
 )
 
@@ -26,9 +32,11 @@ __all__ = [
     "apply_dac_quantization",
     "generate_random_coupler_imperfections",
     # calibration
+    "calibrate_in_situ",
+    "evaluate_coupler_imbalance_robustness",
+    # sweeps
     "evaluate_phase_noise",
     "evaluate_dac_resolution",
-    "evaluate_coupler_imbalance_robustness",
+    # benchmark
     "compare_type0_vs_type3_phase_noise",
 ]
-

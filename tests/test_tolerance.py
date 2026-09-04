@@ -6,6 +6,8 @@ from photonic_mzi import (
     apply_phase_noise,
     apply_dac_quantization,
     generate_random_coupler_imperfections,
+    calibrate_in_situ,
+    evaluate_coupler_imbalance_robustness,
     evaluate_phase_noise,
     evaluate_dac_resolution,
 )
@@ -70,5 +72,33 @@ def test_evaluate_phase_noise_and_dac():
     res_dac = evaluate_dac_resolution(mesh, thetas, target, bit_depths=[4, 8, 12])
     assert len(res_dac["bits"]) == 3
     assert len(res_dac["corrs"]) == 3
+
+
+def test_calibrate_in_situ():
+    N = 2
+    imperfect_chip = Type3MZIMesh(N, alpha=0.92, epsilon=0.1)
+    target = np.array([[0.5, -0.3], [0.2, 0.4]])
+    
+    # Run calibration
+    res = calibrate_in_situ(imperfect_chip, target, max_iter=80)
+    assert "thetas" in res
+    assert "corr" in res
+    assert "scaling_alpha" in res
+    assert res["corr"] > 0.85
+    assert len(res["thetas"]) == imperfect_chip.num_params
+
+
+def test_evaluate_coupler_imbalance():
+    N = 2
+    target = np.array([[0.4, -0.2], [0.1, 0.5]])
+    res = evaluate_coupler_imbalance_robustness(
+        target, epsilons=[0.0, 0.1], alpha=0.94, max_iter=50, seed=42
+    )
+    assert len(res["epsilons"]) == 2
+    assert len(res["open_loop_corrs"]) == 2
+    assert len(res["in_situ_corrs"]) == 2
+    # In-situ calibration should outperform or match open-loop under significant error
+    assert res["in_situ_corrs"][1] >= res["open_loop_corrs"][1] - 0.05
+
 
 
