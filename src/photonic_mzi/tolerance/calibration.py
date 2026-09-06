@@ -58,7 +58,7 @@ def calibrate_in_situ(
         pso = ParticleSwarmOptimizer(num_particles=40, seed=seed)
         best_thetas, best_loss = pso.optimize(chip_loss, num_params, max_iter=max_iter)
     elif init_thetas is not None:
-        x0 = np.mod(init_thetas, 2.0 * np.pi)
+        x0 = np.mod(np.asarray(init_thetas).ravel(), 2.0 * np.pi)
         res = minimize(chip_loss, x0, bounds=bounds, method="L-BFGS-B", options={"maxiter": max_iter})
         best_thetas = res.x
         best_loss = res.fun
