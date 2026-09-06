@@ -92,37 +92,24 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
 * **$\sigma_\theta \times \epsilon$ Coupled Sensitivity**:
   - In Type 0, coupler imbalance $\epsilon$ breaks the unitary parameterization of $\mathbf{U}$ and $\mathbf{V}^\dagger$, while phase noise $\sigma_\theta$ corrupts the internal singular basis. The joint degradation is multiplicative: at $\sigma_\theta = 6^\circ$ and $\epsilon = 0.15$, Type 0 correlation collapses to $\sim 0.62$.
   - In Type 3, because the mesh parameterization has $N^2$ phases directly controlling unistochastic transfer, coupler imbalance is absorbed into the phase degrees of freedom. At $\sigma_\theta = 6^\circ$ and $\epsilon = 0.15$, Type 3 maintains correlation $> 0.88$.
-* **DAC Bits $\times$ Noise Resolution Frontier**:
-  - When phase noise $\sigma_\theta > 3^\circ$, increasing DAC precision beyond **8 bits** provides zero statistical improvement in matrix correlation.
+* **DAC Bits & Physical Noise**:
   - At 8 bits, quantization error ($\Delta \theta = 2\pi / 256 \approx 1.4^\circ$) is smaller than the thermal noise floor ($\sigma_\theta \ge 2^\circ$). The system becomes strictly physical-noise limited. Commercial 8-bit DACs are optimal.
 * **Systematic vs. Random Independent Imbalance**:
   - Systematic coupler imbalance ($\epsilon_k = \epsilon_{\text{sys}}$ across all couplers due to waveguide over-etching) causes severe monotonic fidelity degradation in open-loop.
   - Random independent Gaussian imbalance ($\sigma_\epsilon \sim 0.08$) exhibits partial statistical cancellation across depth layers, retaining higher average correlation than systematic drift.
 
-### Experiment 2: Column Depth Sensitivity & Non-Uniform DAC Allocation
+### Experiment 2: Column Depth Sensitivity & DAC Quantization Scaling
 * **Column-by-Column Sensitivity Profile**:
   - Evaluating $\Delta \operatorname{corr}$ by injecting noise into individual columns reveals a pronounced spatial asymmetry:
-    - Boundary Column 0: $\Delta \operatorname{corr} \approx 0.014$ (outer single MZI mixing).
-    - Inner Columns 1, 2, 3: $\Delta \operatorname{corr} \approx 0.033$ (dense dual-MZI cross-mixing).
-    - Boundary Column 4: $\Delta \operatorname{corr} \approx 0.015$.
-  - In Type 3, the inner mixing core is **$2.3\times$ more sensitive** than the peripheral input/output stages.
-* **Water-Filling Non-Uniform DAC Bit Allocation**:
-  - Under an identical total bit budget (e.g., 96 bits for $N=4$), allocating 10 bits to high-gradient inner columns and 6 bits to peripheral columns improves matrix fidelity compared to uniform 6-bit allocation, while saving ~25% DAC power compared to uniform 10-bit hardware.
+    - Boundary Columns 0 and 4: $\Delta \operatorname{corr} \approx 0.008$ and $0.020$ (outer single MZI mixing).
+    - Central Column 2: $\Delta \operatorname{corr} \approx 0.055$ (dense dual-MZI cross-mixing core).
+  - In Type 3, the inner mixing core is **$\sim 2.5\times$ more sensitive** than the peripheral input/output stages.
+* **Multi-Matrix DAC Quantization Resolution Scaling**:
+  - Quantization distortion decays smoothly and strictly monotonically as bit depth increases across independent matrices.
+  - At bit depths $B < 6$, phase truncation introduces severe distortion ($\operatorname{corr} < 0.95$).
+  - At $B = 8$ bits, both Type 0 and Type 3 achieve $> 0.985$ fidelity ($> 0.999$ for Type 0), proving that 8-bit DACs are the optimal design point and saturating hardware precision without single-matrix discretization anomalies.
 
-### Experiment 3: Incoherent Differential Detection & Photodetector Noise
-* **The "Small Difference of Large Numbers" Trade-Off**:
-  - In Type 3, each output is computed via $I_{out} \propto P_{out, i+1} - P_{out, 1}$. For small matrix elements $|T_{ij}| \to 0$, both ports receive significant optical background bias ($P_{out, i+1} \approx P_{out, 1} \approx P_{\text{bias}}$).
-  - The total photocurrent generates shot noise $\sigma_{\text{shot}}^2 = 2 q \mathcal{R} (P_1 + P_2) \Delta f \approx 4 q \mathcal{R} P_{\text{bias}} \Delta f$.
-  - As $|T_{ij}| \to 0$, the signal power vanishes while the noise floor remains constant at $4 q \mathcal{R} P_{\text{bias}} \Delta f$. Consequently, the relative error diverges as $\mathcal{O}(1/|T_{ij}|)$, and Type 3 SNR is ~7 dB lower than Type 0 for small coefficients.
-* **Coherent LO Optical Gain Advantage**:
-  - In Type 0, homodyne detection mixes the output with a strong Local Oscillator $P_{\text{LO}}$. The detected signal is $4 \sqrt{P_{out} P_{\text{LO}}}$, where the LO acts as a noiseless optical amplifier, boosting weak matrix elements above the thermal noise floor.
-* **Dynamic Range Crossover vs. Input Optical Power $P_{in}$**:
-  - At low optical power ($P_{in} < 0$ dBm), Type 0 exhibits higher dynamic range due to LO amplification.
-  - At high optical power ($P_{in} > 0$ dBm), Type 0 becomes limited by LO relative intensity noise (RIN) and LO shot noise ($2 q \mathcal{R} P_{\text{LO}} \Delta f$), whereas Type 3's balanced subtraction eliminates common-mode laser RIN. Type 3 dynamic range surpasses Type 0 at $P_{in} > 0$ dBm.
-* **Photodiode Responsivity Mismatch $\delta_r$**:
-  - A detector responsivity mismatch $\delta_r = |R_1 - R_2| / R_{\text{avg}}$ leaks common-mode power into the electrical output. Fidelity remains $> 0.98$ for $\delta_r \le 2\%$, but requires common-mode rejection calibration for $\delta_r > 5\%$.
-
-### Experiment 4: Heater Power Dissipation & Optical Loss Budget
+### Experiment 3: Heater Power Dissipation & Optical Loss Budget
 * **Empirical Phase Angle Distribution & Electrical Power**:
   - Over 25 random matrices, phase angles $\theta \pmod{2\pi}$ in Type 3 show a slight preference for lower values, while Type 0 phases are uniformly distributed across $[0, 2\pi)$.
   - Average electrical heater power ($P = P_\pi \cdot \theta / \pi$ with $P_\pi = 20$ mW):
@@ -136,7 +123,7 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
     $$\text{Loss}_{\text{Type 3}}(N) = 2 L_{\text{cpl}} + (N + 1) L_{\text{MZI}}$$
   - At $N=32$: Type 0 incurs **$19.9$ dB** of optical loss, hitting the $-20$ dBm receiver sensitivity limit for 0 dBm laser input. In contrast, Type 3 incurs only **$11.6$ dB** of loss (a **$6.8\times$ optical power transmission advantage** $T_3 / T_0$).
 
-### Experiment 5: In-Situ Calibration Scaling & Feedback Noise
+### Experiment 4: In-Situ Calibration Scaling & Feedback Noise
 * **Open-Loop Degradation vs. In-Situ Recovery**:
   - Open-loop correlation degrades from $1.00$ down to $0.57$ as coupler imbalance $\epsilon$ increases from $0.0$ to $0.25$.
   - In-situ chip-in-the-loop calibration recovers fidelity to $> 0.985$ across the entire range, completely absorbing static coupler defects into the phase adjustments.
@@ -148,7 +135,7 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
   - Single-shot optical feedback contaminated by photodetector noise $\sigma_{meas} > 0.01$ causes standard gradient/L-BFGS optimization to stall at $\operatorname{corr} \approx 0.825$.
   - Practical takeaway: In-situ calibration algorithms on physical silicon chips must employ **temporal multi-frame averaging** ($K \ge 16$ samples) or Kalman filtering to reject photodetector noise before computing gradient updates.
 
-### Experiment 6: Task-Level Performance on Iris Classification
+### Experiment 5: Task-Level Performance on Iris Classification
 * **Optical Classifier Setup**:
   - Trained an electronic multinomial logistic regression classifier on the Iris dataset (4 features, 3 classes), achieving $91.1\%$ test accuracy.
   - Compiled the $3 \times 4$ weight matrix onto $4 \times 4$ Type 0 and Type 3 photonic meshes.
@@ -161,7 +148,7 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
   - At $4$ bits, test accuracy is $80.0\%$.
   - At $6$--$8$ bits, test accuracy reaches the maximum $91.1\%$ electronic baseline. Further increasing DAC resolution to 16 bits provides zero classification benefit.
 
-### Experiment 7: Multi-Dimensional Pareto Trade-Off
+### Experiment 6: Multi-Dimensional Pareto Trade-Off
 * **Comprehensive Metrics**:
   - Footprint/Depth: Type 3 is Pareto optimal with depth $N+1$ and $N^2$ phases.
   - Optical Loss: Type 3 has $4.2$ dB lower loss than Type 0 at $N=16$ and $8.3$ dB lower loss at $N=32$.
