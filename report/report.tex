@@ -102,7 +102,9 @@ where $\mathbf{U} \in \mathrm{U}(N)$ and $\mathbf{V} \in \mathrm{U}(N)$ are unit
 
 To circumvent coherent phase recovery, intensity-encoded architectures have been investigated. \textbf{Type 1} meshes map inputs directly to optical intensities, but are strictly constrained to non-negative transformations ($\mathbf{M} \in \mathbb{R}_{+}^{N \times N}$). \textbf{Type 2} meshes decompose real matrices into positive and negative components ($\mathbf{M} = \mathbf{M}^+ - \mathbf{M}^-$) or perform signed SVD with balanced photodetectors, yet still demand two complete $N \times N$ unitary meshes and duplicate optical paths.
 
-Recently, Wu et al. \cite{wu2023} proposed a simplified real-valued architecture (\textbf{Type 3}). By expanding the input port dimension from $N$ to $N+1$ and utilizing unistochastic differential intensity subtraction through balanced photodetection, a single unitary mesh of depth $N+1$ with only $N^2$ phase shifters can implement arbitrary signed real matrices.
+Another prominent approach in coherent real-valued computing is the \textbf{Pseudo-Real} mesh proposed by Tian et al.~\cite{tian2022}. By utilizing homodyne in-phase detection with an optical Local Oscillator, an arbitrary real matrix is mapped onto the real projection of a single unitary matrix: $\mathbf{M} = \operatorname{Re}(\mathbf{U})$. This reduces the phase shifter count to $N^2$ and the optical depth to $N$ (or $\log_2 N$ in butterfly topologies). However, as a coherent technique, it remains acutely vulnerable to LO phase drift and laser phase jitter, demanding active carrier synchronization.
+
+Recently, Wu et al.~\cite{wu2023} proposed a simplified real-valued architecture (\textbf{Type 3}). By expanding the input port dimension from $N$ to $N+1$ and utilizing unistochastic differential intensity subtraction through balanced photodetection, a single unitary mesh of depth $N+1$ with only $N^2$ phase shifters can implement arbitrary signed real matrices without requiring any local oscillator or inter-channel optical phase coherence.
 
 In this work, we conduct a systematic, multi-faceted investigation of this Type~3 architecture. We establish its theoretical foundations, analyze its coupled tolerance landscapes, evaluate its optoelectronic noise budget, study its power and insertion loss scaling, demonstrate in-situ calibration scaling, and validate application performance on a machine learning classification benchmark.
 
@@ -160,16 +162,16 @@ Any target matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ can be synthesized up
 \begin{tabular}{|lcccc|}
 \hline
 \rowcolor{bluePoli!25}
-\textbf{Metric / Feature} & \textbf{Type 0 (SVD)} & \textbf{Type 1} & \textbf{Type 2} & \textbf{Type 3 (Proposed)} \T\B \\
+\textbf{Metric / Feature} & \textbf{Type 0 (SVD)} & \textbf{Pseudo-Real \cite{tian2022}} & \textbf{Type 1} & \textbf{Type 3 (Wu et al.)} \T\B \\
 \hline \hline
-Domain & Complex $\mathbb{C}^{N \times N}$ & $\mathbb{R}_{+}^{N \times N}$ & $\mathbb{R}^{N \times N}$ & \textbf{Signed} $\bm{\mathbb{R}^{N \times N}}$ \T \\
-Phase Shifters & $2N^2$ (32) & $N(N-1)/2$ & $2N^2$ (32) & $\bm{N^2}$ \textbf{(16, 50\% floor)} \\
-Optical Depth & $2N + 1$ (9) & $N$ (4) & $2N + 1$ (9) & $\bm{N + 1}$ \textbf{(5, halved)} \\
-Loss @ $N=16$ & 11.6 dB & 7.2 dB & 11.6 dB & \textbf{7.4 dB ($-4.2$ dB)} \\
-Loss @ $N=32$ & 19.9 dB & 11.3 dB & 19.9 dB & \textbf{11.6 dB ($-8.3$ dB)} \\
-Heater Power & 642.1 mW & 114.0 mW & 642.1 mW & \textbf{303.6 mW (47.3\%)} \\
-Optical Detection & Coherent LO & Direct PD & Balanced & \textbf{Balanced Differential} \\
-Laser Linewidth & Sub-MHz, locked & Incoherent & Incoherent & \textbf{Incoherent / WDM} \B \\
+Domain & Complex $\mathbb{C}^{N \times N}$ & Signed $\mathbb{R}^{N \times N}$ & $\mathbb{R}_{+}^{N \times N}$ & \textbf{Signed} $\bm{\mathbb{R}^{N \times N}}$ \T \\
+Phase Shifters & $2N^2$ (32) & $N^2$ (16) & $N(N-1)/2$ & $\bm{N^2}$ \textbf{(16, 50\% floor)} \\
+Optical Depth & $2N + 1$ (9) & $N$ (4) & $N$ (4) & $\bm{N + 1}$ \textbf{(5, halved)} \\
+Loss @ $N=16$ & 11.6 dB & 7.2 dB & 7.2 dB & \textbf{7.4 dB ($-4.2$ dB)} \\
+Loss @ $N=32$ & 19.9 dB & 11.3 dB & 11.3 dB & \textbf{11.6 dB ($-8.3$ dB)} \\
+Heater Power & 642.1 mW & 304.2 mW & 114.0 mW & \textbf{303.6 mW (47.3\%)} \\
+Optical Detection & Coherent LO (I/Q) & Coherent LO ($\operatorname{Re}$) & Direct PD & \textbf{Balanced Differential} \\
+Laser Linewidth & Sub-MHz, locked & Sub-MHz, locked & Incoherent & \textbf{Incoherent / WDM} \B \\
 \hline
 \end{tabular}%
 }

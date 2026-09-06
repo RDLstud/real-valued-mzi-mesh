@@ -16,6 +16,11 @@ Two competing architectural philosophies govern integrated Mach-Zehnder Interfer
    - Expands the physical interferometer dimensionality to $(N+1) \times (N+1)$ and uses balanced differential photodetection ($I_{out} \propto P_{out, i+1} - P_{out, 1}$) to directly represent signed real matrix elements $\mathbf{M} \in \mathbb{R}^{N \times N}$ from a unistochastic transmission matrix.
    - Requires only a single unitary mesh with $N^2$ phase shifters and optical depth $N+1$, eliminating the LO optical reference arm and phase-locking circuitry entirely.
 
+3. **Coherent In-Phase Homodyne Computing (Pseudo-Real / Tian et al. 2022)**:
+   - Encodes data into the complex optical electric field $\bm{E} \in \mathbb{C}^N$ through a single unitary multi-port interferometer $\mathbf{U} \in \mathrm{U}(N)$ (e.g., Clements rectangular grid, pruned grid, or Cooley-Tukey butterfly FFT topologies).
+   - Synthesizes arbitrary signed real matrices via coherent in-phase homodyne detection against a reference Local Oscillator (LO): $\mathbf{M} = \operatorname{Re}(\mathbf{U})$.
+   - Halves the phase shifter count compared to Type 0 ($N^2$ vs $2N^2$) and reduces optical depth to $N$ (Grid) or $\log_2 N$ (FFT), but retains the strict requirement of inter-channel laser phase locking and active LO phase drift tracking.
+
 ---
 
 ## 2. Mathematical Formulations & Transfer Models
@@ -50,22 +55,34 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
 - **Scale Invariance & Transimpedance Gain**: The optical output $M_{ij} \in [-1, 1]$ is scaled electronically by a fixed TIA gain $\alpha$:
   $$\alpha = \frac{\operatorname{Tr}(\mathbf{T}^T \mathbf{M})}{\|\mathbf{M}\|_F^2}$$
 
+### 2.4 Pseudo-Real: Coherent In-Phase Projection Architecture (Tian et al. 2022)
+- **Mesh Structure**: Single $N \times N$ unitary mesh $\mathbf{U} \in \mathrm{U}(N)$ evaluated using one of four topologies:
+  1. *GridUnitary* (Universal Clements rectangular lattice): Depth $N$, $N(N-1)/2$ MZIs, $N^2$ phase shifters.
+  2. *P-GridUnitary* (Pruned Clements lattice): Depth $N-1$, $N(N-1)/2 - 1$ MZIs, $N^2-2$ phase shifters.
+  3. *FFTUnitary* (Cooley-Tukey butterfly lattice): Depth $\log_2(N)$, $(N/2)\log_2(N)$ MZIs, $N + N\log_2(N)$ phase shifters.
+  4. *StackedFFTUnitary*: Multiple stacked butterfly stages to improve representation expressivity.
+- **Transfer Model**: Optical field output is $\bm{E}_{out} = \mathbf{U} \bm{E}_{in}$. Balanced homodyne detection against in-phase Local Oscillator $\bm{E}_{\text{LO}}$ yields:
+  $$I_{\text{det}, i} \propto \operatorname{Re}(E_{out, i} E_{\text{LO}, i}^*) = \sum_{j=1}^N \operatorname{Re}(U_{ij}) \operatorname{Re}(E_{in, j}) = (\operatorname{Re}(\mathbf{U}) \bm{x})_i$$
+- **Representational Bounds**: For any unitary matrix $\mathbf{U} \in \mathrm{U}(N)$, the elements satisfy $-1 \le \operatorname{Re}(U_{ij}) \le 1$. An arbitrary target real matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ is fitted via multi-start optimization up to an electronic scale factor $\alpha$: $\mathbf{T} \approx \alpha \operatorname{Re}(\mathbf{U})$.
+- **Trade-Off**: Offers the lowest optical depth ($N$ or $\log_2 N$) and insertion loss among signed real architectures, but retains the high operational complexity of coherent photonics (sub-MHz linewidth laser, LO phase locking, carrier drift sensitivity).
+
+
 ---
 
 ## 3. Head-to-Head Architectural Comparison
 
-| Performance Metric | Type 0 (Coherent SVD) | Type 1 (Incoherent Positive) | Type 2 (Incoherent Real SVD) | Type 3 (Simplified Real) |
+| Performance Metric | Type 0 (Coherent SVD) | Pseudo-Real (Tian et al. 2022) | Type 1 (Incoherent Positive) | Type 3 (Simplified Real) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Mathematical Domain** | Complex $\mathbb{C}^{N \times N}$ | Non-negative Real $\mathbb{R}_+^{N \times N}$ | Signed Real $\mathbb{R}^{N \times N}$ | **Signed Real $\mathbb{R}^{N \times N}$** |
-| **Phase Shifter Count** | $2N^2$ ($32$ for $N=4$) | $N(N-1)/2$ ($6$ for $N=4$) | $2N^2$ ($32$ for $N=4$) | **$N^2$ ($16$ for $N=4$)** |
-| **Optical Depth (Columns)** | $2N + 1$ ($9$ for $N=4$) | $N$ ($4$ for $N=4$) | $2N + 1$ ($9$ for $N=4$) | **$N + 1$ ($5$ for $N=4$)** |
-| **Insertion Loss @ $N=16$** | **$11.6$ dB** | $7.2$ dB | $11.6$ dB | **$7.4$ dB** ($4.2$ dB advantage) |
-| **Insertion Loss @ $N=32$** | **$19.9$ dB** (Hits receiver limit) | $11.3$ dB | $19.9$ dB | **$11.6$ dB** ($8.3$ dB advantage) |
-| **Electrical Heater Power ($N=4$)** | **$642.1$ mW** | $114.0$ mW | $642.1$ mW | **$303.6$ mW** ($47.3\%$ ratio) |
-| **Required Photodetectors** | $2N$ + LO Mixers | $N$ | $2N$ Balanced | **$N+1$ Balanced** |
-| **Laser Coherence Requirement** | Sub-MHz linewidth, phase-locked | Incoherent / Multi- $\lambda$ | Incoherent / Multi- $\lambda$ | **Incoherent / Multi- $\lambda$** |
-| **Local Oscillator Needed?** | **Yes** (Strict phase tracking) | No | No | **No** |
-| **Coupler Imbalance Tolerance** | Low (Breaks unitarity) | Medium | High | **Extremely High** (Absorbed in situ) |
+| **Mathematical Domain** | Complex $\mathbb{C}^{N \times N}$ | Signed Real $\mathbb{R}^{N \times N}$ | Non-negative Real $\mathbb{R}_+^{N \times N}$ | **Signed Real $\mathbb{R}^{N \times N}$** |
+| **Phase Shifter Count** | $2N^2$ ($32$ for $N=4$) | $N^2$ ($16$ for $N=4$) | $N(N-1)/2$ ($6$ for $N=4$) | **$N^2$ ($16$ for $N=4$)** |
+| **Optical Depth (Columns)** | $2N + 1$ ($9$ for $N=4$) | $N$ ($4$) [$\log_2 N = 2$ for FFT] | $N$ ($4$ for $N=4$) | **$N + 1$ ($5$ for $N=4$)** |
+| **Insertion Loss @ $N=16$** | **$11.6$ dB** | $7.2$ dB | $7.2$ dB | **$7.4$ dB** ($4.2$ dB advantage) |
+| **Insertion Loss @ $N=32$** | **$19.9$ dB** (Hits limit) | $11.3$ dB | $11.3$ dB | **$11.6$ dB** ($8.3$ dB advantage) |
+| **Electrical Heater Power ($N=4$)** | **$642.1$ mW** | $304.2$ mW | $114.0$ mW | **$303.6$ mW** ($47.3\%$ ratio) |
+| **Required Photodetectors** | $2N$ + LO Mixers | $N$ Balanced + LO Mixers | $N$ | **$N+1$ Balanced (No LO)** |
+| **Laser Coherence Requirement** | Sub-MHz linewidth, phase-locked | Sub-MHz linewidth, phase-locked | Incoherent / Multi- $\lambda$ | **Incoherent / Multi- $\lambda$** |
+| **Local Oscillator Needed?** | **Yes** (Strict phase tracking) | **Yes** (In-phase tracking) | No | **No** |
+| **Coupler Imbalance Tolerance** | Low (Breaks unitarity) | Medium | Medium | **Extremely High** (Absorbed in situ) |
 
 ---
 
@@ -156,8 +173,9 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
 ## 5. Engineering Design Guidelines & Foundry Recommendations
 
 1. **Architecture Selection**:
-   - For real-valued neural network inference, matrix-vector multipliers, and linear accelerators, **Type 3 is strictly superior** in footprint, power, optical loss, and phase noise tolerance.
-   - For quantum photonics, RF photonic phase filtering, and complex-valued optical neural networks (CV-ONNs), **Type 0 remains required** due to the mathematical necessity of arbitrary complex field transformations $\mathbb{C}^{N \times N}$.
+   - For real-valued neural network inference and linear accelerators prioritizing thermal stability, foundry yield, and laser simplicity, **Type 3 (Incoherent Unistochastic)** is the superior choice because it completely eliminates the local oscillator and phase-locking circuitry, while providing full recovery against coupler defects via in-situ tuning.
+   - For applications prioritizing minimal optical latency and depth (e.g. ultrafast butterfly transforms or ultra-low insertion loss), **Pseudo-Real with FFT/butterfly topologies** provides an attractive logarithmic depth scaling $\mathcal{O}(\log_2 N)$, provided that coherent carrier stability and LO tracking can be maintained.
+   - For quantum photonics, RF photonic phase filtering, and complex-valued optical neural networks (CV-ONNs), **Type 0 (Coherent SVD)** remains required due to the mathematical necessity of arbitrary complex field transformations $\mathbb{C}^{N \times N}$.
 
 2. **DAC Precision & Driver Electronics**:
    - Design phase shifter drivers with **8-bit DACs**. Designing 12- or 16-bit DACs increases electronic power consumption by $4\times$--$10\times$ without providing any measurable optical fidelity gain.
