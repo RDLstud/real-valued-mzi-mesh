@@ -1,5 +1,5 @@
 import numpy as np
-from typing import Union, Sequence
+from typing import Union, Sequence, Optional, Dict, Any
 from .mzi_unit import single_mzi_matrix, dual_mzi_matrix
 
 
@@ -143,3 +143,59 @@ class Type3MZIMesh:
             return I[:self.N, :self.N] - I[1:self.N + 1, :self.N]
         else:
             raise ValueError(f"Unknown subtraction mode: '{mode}'. Must be 'reference' or 'adjacent'.")
+
+    def fit_target_matrix(
+        self,
+        target: np.ndarray,
+        max_iter: int = 250,
+        n_restarts: int = 6,
+        seed: int = 42,
+        mode: str = "reference",
+    ) -> Dict[str, Any]:
+        """
+        Fits Type 3 MZI mesh phase shifters to target real matrix T via multi-start optimization.
+
+        Parameters:
+            target: Desired N x N real matrix.
+            max_iter: Max iterations for L-BFGS-B optimizer.
+            n_restarts: Number of random restarts to escape local minima.
+            seed: Random seed for reproducibility.
+            mode: Subtraction scheme ('reference' [default] or 'adjacent').
+
+        Returns:
+            Dictionary containing best phase angles 'thetas', synthesized 'M_actual',
+            'corr', and optimization 'loss'.
+        """
+        from scipy.optimize import minimize
+        from .optimizer import figure_of_merit_corr
+
+        rng = np.random.default_rng(seed)
+        num_params = self.num_params
+        bounds = [(0.0, 2.0 * np.pi) for _ in range(num_params)]
+
+        def loss(p):
+            M = self.forward(p, mode=mode)
+            return 1.0 - figure_of_merit_corr(target, M)
+
+        best_p = None
+        best_loss = float("inf")
+
+        for _ in range(max(1, n_restarts)):
+            p0 = rng.uniform(0.0, 2.0 * np.pi, size=num_params)
+            res = minimize(loss, p0, bounds=bounds, method="L-BFGS-B", options={"maxiter": max_iter})
+            if res.fun < best_loss:
+                best_loss = res.fun
+                best_p = res.x
+                if best_loss < 1e-4:
+                    break
+
+        best_p = np.mod(best_p, 2.0 * np.pi)
+        M_final = self.forward(best_p, mode=mode)
+        corr_final = figure_of_merit_corr(target, M_final)
+
+        return {
+            "thetas": best_p,
+            "M_actual": M_final,
+            "corr": corr_final,
+            "loss": 1.0 - corr_final,
+        }

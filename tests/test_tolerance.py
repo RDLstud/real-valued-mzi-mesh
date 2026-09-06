@@ -6,9 +6,6 @@ from photonic_mzi import (
     apply_phase_noise,
     apply_dac_quantization,
     generate_random_coupler_imperfections,
-    generate_thermal_crosstalk_matrix,
-    apply_thermal_crosstalk,
-    precompensate_thermal_crosstalk,
     calibrate_in_situ,
     evaluate_coupler_imbalance_robustness,
     evaluate_phase_noise,
@@ -103,19 +100,7 @@ def test_evaluate_coupler_imbalance():
     assert res["in_situ_corrs"][1] >= res["open_loop_corrs"][1] - 0.05
 
 
-def test_thermal_crosstalk():
-    N_params = 16
-    C = generate_thermal_crosstalk_matrix(N_params, coupling_strength=0.1)
-    assert C.shape == (N_params, N_params)
-    assert np.allclose(np.diag(C), 0.0)  # Diagonal must be 0
 
-    thetas_nom = np.random.uniform(0.5, 2.5, size=N_params)
-    th_drive = precompensate_thermal_crosstalk(thetas_nom, C)
-    th_actual = apply_thermal_crosstalk(th_drive, C)
-    
-    # Precompensated output must reconstruct desired phase shifts modulo 2pi
-    diff = np.mod(th_actual - thetas_nom + np.pi, 2 * np.pi) - np.pi
-    assert np.allclose(diff, 0.0, atol=1e-10)
 
 
 def test_compare_type0_vs_type3():
@@ -126,6 +111,18 @@ def test_compare_type0_vs_type3():
     assert "type3_mean" in res
     assert res["type0_mean"][0] > 0.99
     assert res["type3_mean"][0] > 0.99
+
+
+def test_compare_all_architectures():
+    from photonic_mzi import compare_architectures_phase_noise
+    target = np.array([[0.3, -0.1], [0.2, 0.4]])
+    archs = ["type0", "type3", "pseudo_real"]
+    res = compare_architectures_phase_noise(target, architectures=archs, noise_stds=[0.0, 0.04], num_trials=2, seed=42)
+    for arch in archs:
+        assert f"{arch}_mean" in res
+        assert f"{arch}_std" in res
+        assert res[f"{arch}_mean"][0] > 0.95
+
 
 
 

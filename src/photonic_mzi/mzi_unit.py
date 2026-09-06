@@ -1,5 +1,5 @@
 import numpy as np
-from typing import Tuple,  Optional
+from typing import Tuple
 
 
 def embed_2x2_in_nxn(
