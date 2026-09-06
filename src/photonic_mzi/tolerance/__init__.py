@@ -27,6 +27,7 @@ from .sweeps import (
 )
 from .benchmark import (
     compare_type0_vs_type3_phase_noise,
+    compare_architectures_phase_noise,
 )
 
 __all__ = [
@@ -45,5 +46,6 @@ __all__ = [
     "evaluate_dac_resolution",
     # benchmark
     "compare_type0_vs_type3_phase_noise",
+    "compare_architectures_phase_noise",
 ]
 

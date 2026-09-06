@@ -6,6 +6,7 @@ from .mesh_type0 import Type0MZIMesh
 from .mesh_type1 import Type1MZIMesh
 from .mesh_type2 import Type2MZIMesh
 from .mesh_type3 import Type3MZIMesh
+from .mesh_pseudo_real import PseudoRealMZIMesh
 
 
 def cosine_similarity(u: np.ndarray, v: np.ndarray) -> float:
@@ -19,20 +20,29 @@ def cosine_similarity(u: np.ndarray, v: np.ndarray) -> float:
 
 def figure_of_merit_corr(T: np.ndarray, M: np.ndarray) -> float:
     """
-    Computes the Figure of Merit (corr) defined in Equation (3) of the paper:
+    Computes the Figure of Merit (corr) defined in Equation (3) of Wu et al. 2023:
     corr(T, M) = [ sum_i cos(T_xi, M_xi) + sum_i cos(T_yi, M_yi) ] / (2N)
     
     where T_xi, M_xi are row vectors, and T_yi, M_yi are column vectors.
+    Fully vectorized with NumPy for maximum performance.
     """
     N = T.shape[0]
-    row_sim_sum = 0.0
-    col_sim_sum = 0.0
     
-    for i in range(N):
-        row_sim_sum += cosine_similarity(T[i, :], M[i, :])
-        col_sim_sum += cosine_similarity(T[:, i], M[:, i])
-        
-    return (row_sim_sum + col_sim_sum) / (2.0 * N)
+    # Row-wise cosine similarities
+    row_dots = np.sum(T * M, axis=1)
+    row_norm_t = np.linalg.norm(T, axis=1)
+    row_norm_m = np.linalg.norm(M, axis=1)
+    row_denom = row_norm_t * row_norm_m
+    row_sims = np.where(row_denom > 1e-12, row_dots / np.maximum(row_denom, 1e-12), 0.0)
+
+    # Column-wise cosine similarities
+    col_dots = np.sum(T * M, axis=0)
+    col_norm_t = np.linalg.norm(T, axis=0)
+    col_norm_m = np.linalg.norm(M, axis=0)
+    col_denom = col_norm_t * col_norm_m
+    col_sims = np.where(col_denom > 1e-12, col_dots / np.maximum(col_denom, 1e-12), 0.0)
+
+    return float((np.sum(row_sims) + np.sum(col_sims)) / (2.0 * N))
 
 
 class ParticleSwarmOptimizer:
@@ -123,12 +133,31 @@ def fit_target_matrix(
     """
     N = T.shape[0]
     
-    if mesh_type == "type1":
+    if mesh_type in ("type0", "svd"):
+        mesh0 = Type0MZIMesh(N, alpha=alpha, epsilon=epsilon)
+        res = mesh0.fit_target_matrix(T, max_iter=max_iter, n_restarts=max(1, n_restarts))
+        return {
+            "thetas": res["thetas"],
+            "M_actual": res["M_real"],
+            "corr": res["corr"],
+            "loss": res["loss"],
+            "mesh": mesh0,
+            "sigma": res["sigma"],
+        }
+    elif mesh_type == "type1":
         mesh = Type1MZIMesh(N, alpha=alpha, epsilon=epsilon)
     elif mesh_type == "type2":
         mesh = Type2MZIMesh(N, alpha=alpha, epsilon=epsilon)
     elif mesh_type == "type3":
         mesh = Type3MZIMesh(N, alpha=alpha, epsilon=epsilon)
+    elif mesh_type in ("pseudo_real", "pseudoreal", "type_pseudo", "type_pseudoreal", "pseudo", "pseudo_real_grid", "gridunitary", "clements"):
+        mesh = PseudoRealMZIMesh(N, alpha=alpha, epsilon=epsilon, topology="grid")
+    elif mesh_type in ("pseudo_real_pgrid", "pgrid", "p-grid", "p_grid", "pgridunitary", "pruned_grid"):
+        mesh = PseudoRealMZIMesh(N, alpha=alpha, epsilon=epsilon, topology="p-grid")
+    elif mesh_type in ("pseudo_real_fft", "fft", "fftunitary", "butterfly"):
+        mesh = PseudoRealMZIMesh(N, alpha=alpha, epsilon=epsilon, topology="fft")
+    elif mesh_type in ("stacked_fft", "stacked-fft", "stacked_fftunitary"):
+        mesh = PseudoRealMZIMesh(N, alpha=alpha, epsilon=epsilon, topology="stacked-fft")
     else:
         raise ValueError(f"Unsupported mesh_type: {mesh_type}")
         

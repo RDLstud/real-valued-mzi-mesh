@@ -96,3 +96,18 @@ def test_type3_subtraction_modes():
     assert M_adj.shape == (N, N)
     assert not np.allclose(M_ref, M_adj)  # Modes represent different subtraction schemes
 
+
+def test_type3_direct_fitting():
+    """Verify Type3MZIMesh.fit_target_matrix works directly on the class."""
+    N = 3
+    mesh = Type3MZIMesh(N)
+    rng = np.random.default_rng(42)
+    T = rng.uniform(-0.5, 0.5, size=(N, N))
+
+    res = mesh.fit_target_matrix(T, max_iter=150, n_restarts=4, seed=42)
+    assert res["corr"] > 0.95
+    assert res["M_actual"].shape == (N, N)
+    assert "thetas" in res
+    assert len(res["thetas"]) == mesh.num_params
+
+

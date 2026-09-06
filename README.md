@@ -131,7 +131,6 @@ python examples/tolerance/1_phase_noise.py         # Test A: Jitter termico & Mo
 python examples/tolerance/2_coupler_imbalance.py   # Test B: Imperfezione dei coupler & In-situ tuning (Fig. 5A)
 python examples/tolerance/3_dac_quantization.py    # Test C: Risoluzione in bit dei DAC (4-16 bit)
 python examples/tolerance/4_type0_vs_type3.py      # Test D: Confronto architetturale Type 0 vs Type 3
-python examples/tolerance/5_thermal_crosstalk.py   # Test E: Diffusione termica & Pre-compensazione (I + C)^(-1)
 ```
 
 ---

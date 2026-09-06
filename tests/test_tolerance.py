@@ -128,5 +128,12 @@ def test_compare_type0_vs_type3():
     assert res["type3_mean"][0] > 0.99
 
 
-
-
+def test_compare_all_architectures():
+    from photonic_mzi import compare_architectures_phase_noise
+    target = np.array([[0.3, -0.1], [0.2, 0.4]])
+    archs = ["type0", "type3", "pseudo_real"]
+    res = compare_architectures_phase_noise(target, architectures=archs, noise_stds=[0.0, 0.04], num_trials=2, seed=42)
+    for arch in archs:
+        assert f"{arch}_mean" in res
+        assert f"{arch}_std" in res
+        assert res[f"{arch}_mean"][0] > 0.95
