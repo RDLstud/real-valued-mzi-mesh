@@ -21,6 +21,7 @@ def compare_type0_vs_type3_phase_noise(
     noise_stds: Sequence[float],
     num_trials: int = 20,
     seed: int = 42,
+    include_lo_drift: bool = False,
 ) -> Dict[str, np.ndarray]:
     """
     Compares the phase noise resilience of Type 0 (Coherent SVD) vs Type 3 (Incoherent).
@@ -30,6 +31,7 @@ def compare_type0_vs_type3_phase_noise(
         noise_stds: Sequence of phase noise standard deviations (radians).
         num_trials: Monte Carlo iterations per noise level.
         seed: Random seed.
+        include_lo_drift: Whether to include optical Local Oscillator (LO) reference path phase drift.
 
     Returns:
         Dictionary containing:
@@ -40,35 +42,15 @@ def compare_type0_vs_type3_phase_noise(
     rng = np.random.default_rng(seed)
     N = target.shape[0]
 
-    # Setup Type 0: SVD decomposition of real matrix T = U @ Sigma @ V^T
-    U, s, Vt = np.linalg.svd(target)
+    # Setup Type 0: Fit target using SVD-based Clements parameterization
     type0_mesh = Type0MZIMesh(N)
-
-    # Fit U and V unitary Clements parameters for Type 0
-    def fit_unitary(target_U, max_it=120, n_tries=4):
-        def cost(p):
-            half = len(p) // 2
-            th, ph = p[:half], p[half:]
-            U_act = type0_mesh._build_unitary(th, ph)
-            return float(np.linalg.norm(target_U - U_act))
-
-        best_p = None
-        best_cost = float("inf")
-        for _ in range(n_tries):
-            init_p = rng.uniform(0, 2 * np.pi, size=2 * (N ** 2))
-            res = minimize(cost, init_p, method="L-BFGS-B", options={"maxiter": max_it})
-            if res.fun < best_cost:
-                best_cost = res.fun
-                best_p = res.x
-        half = len(best_p) // 2
-        return best_p[:half], best_p[half:]
-
-    th_u, ph_u = fit_unitary(U)
-    th_v, ph_v = fit_unitary(Vt.T)
+    fit_t0 = type0_mesh.fit_target_matrix(target, max_iter=250, n_restarts=6, seed=seed)
+    thetas_t0 = fit_t0["thetas"]
+    sigma_svd = fit_t0["sigma"]
 
     # Setup Type 3: Fit target using Type 3 mesh with multi-start
     type3_mesh = Type3MZIMesh(N)
-    fit_t3 = fit_target_matrix(target, mesh_type="type3", method="scipy", max_iter=200, n_restarts=6)
+    fit_t3 = fit_target_matrix(target, mesh_type="type3", method="scipy", max_iter=250, n_restarts=6)
     thetas_t3 = fit_t3["thetas"]
 
     t0_means, t0_stds = [], []
@@ -79,22 +61,20 @@ def compare_type0_vs_type3_phase_noise(
         corrs_3 = []
         for _ in range(num_trials):
             if sigma > 0.0:
-                n_th_u = apply_phase_noise(th_u, sigma, rng=rng)
-                n_ph_u = apply_phase_noise(ph_u, sigma, rng=rng)
-                n_th_v = apply_phase_noise(th_v, sigma, rng=rng)
-                n_ph_v = apply_phase_noise(ph_v, sigma, rng=rng)
+                n_th_0 = apply_phase_noise(thetas_t0, sigma, rng=rng)
                 n_th_3 = apply_phase_noise(thetas_t3, sigma, rng=rng)
+                lo_noise = float(rng.normal(0.0, sigma)) if include_lo_drift else 0.0
             else:
-                n_th_u, n_ph_u = th_u, ph_u
-                n_th_v, n_ph_v = th_v, ph_v
+                n_th_0 = thetas_t0
                 n_th_3 = thetas_t3
+                lo_noise = 0.0
 
-            # Type 0 forward
-            M0_complex = type0_mesh.forward(n_th_u, n_ph_u, s, n_th_v, n_ph_v)
+            # Type 0 forward (coherent detection: real part of field)
+            M0_complex = type0_mesh.forward(n_th_0, sigma=sigma_svd, lo_drift=lo_noise)
             M0_real = np.real(M0_complex)
             corrs_0.append(figure_of_merit_corr(target, M0_real))
 
-            # Type 3 forward
+            # Type 3 forward (incoherent differential power detection)
             M3 = type3_mesh.forward(n_th_3)
             corrs_3.append(figure_of_merit_corr(target, M3))
 
@@ -110,3 +90,4 @@ def compare_type0_vs_type3_phase_noise(
         "type3_mean": np.array(t3_means),
         "type3_std": np.array(t3_stds),
     }
+

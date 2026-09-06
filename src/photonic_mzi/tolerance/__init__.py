@@ -13,6 +13,9 @@ from .noise import (
     apply_phase_noise,
     apply_dac_quantization,
     generate_random_coupler_imperfections,
+    generate_thermal_crosstalk_matrix,
+    apply_thermal_crosstalk,
+    precompensate_thermal_crosstalk,
 )
 from .calibration import (
     calibrate_in_situ,
@@ -31,6 +34,9 @@ __all__ = [
     "apply_phase_noise",
     "apply_dac_quantization",
     "generate_random_coupler_imperfections",
+    "generate_thermal_crosstalk_matrix",
+    "apply_thermal_crosstalk",
+    "precompensate_thermal_crosstalk",
     # calibration
     "calibrate_in_situ",
     "evaluate_coupler_imbalance_robustness",
@@ -40,3 +46,4 @@ __all__ = [
     # benchmark
     "compare_type0_vs_type3_phase_noise",
 ]
+

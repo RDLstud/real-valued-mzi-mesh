@@ -25,6 +25,7 @@ def run_batch_simulation(
     mesh_type: str = "type3",
     method: str = "scipy",
     max_iter: int = 200,
+    n_restarts: int = 4,
     alpha: float = 1.0,
     epsilon: float = 0.0,
     seed: int = 42,
@@ -39,7 +40,7 @@ def run_batch_simulation(
     
     print(f"\n" + "=" * 65)
     print(f"RUNNING BATCH SIMULATION: N = {N}x{N} | Mesh = {mesh_type.upper()}")
-    print(f"Parameters: num_matrices={num_matrices}, method={method}, max_iter={max_iter}")
+    print(f"Parameters: num_matrices={num_matrices}, method={method}, max_iter={max_iter}, n_restarts={n_restarts}")
     print(f"Hardware: alpha={alpha} (loss), epsilon={epsilon} (imbalance)")
     print("=" * 65)
     
@@ -57,6 +58,7 @@ def run_batch_simulation(
             max_iter=max_iter,
             alpha=alpha,
             epsilon=epsilon,
+            n_restarts=n_restarts,
         )
         t_elapsed = time.time() - t0
         

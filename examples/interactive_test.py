@@ -51,17 +51,12 @@ def run_mesh_forward_test():
     t3 = Type3MZIMesh(N, alpha=alpha, epsilon=epsilon)
     
     # Generate random phases
-    np.random.seed(42)
-    p0_u_th = np.random.uniform(0, 2*np.pi, t0.num_params // 2)
-    p0_u_ph = np.random.uniform(0, 2*np.pi, t0.num_params // 2)
-    p0_v_th = np.random.uniform(0, 2*np.pi, t0.num_params // 2)
-    p0_v_ph = np.random.uniform(0, 2*np.pi, t0.num_params // 2)
-    
+    p0 = np.random.uniform(0, 2*np.pi, t0.num_params)
     p1 = np.random.uniform(0, 2*np.pi, t1.num_params)
     p2 = np.random.uniform(0, 2*np.pi, t2.num_params)
     p3 = np.random.uniform(0, 2*np.pi, t3.num_params)
     
-    M0 = t0.forward(p0_u_th, p0_u_ph, np.ones(N), p0_v_th, p0_v_ph)
+    M0 = t0.forward(p0)
     M1 = t1.forward(p1)
     M2 = t2.forward(p2)
     M3 = t3.forward(p3)

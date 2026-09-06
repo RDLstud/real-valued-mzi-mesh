@@ -48,32 +48,17 @@ def run_architecture_comparison_test(
     T_target = rng.uniform(-0.5, 0.5, size=(N, N))
 
     print("\n1. Configuring Type 0 SVD Mesh (32 phase shifters, depth 9)...")
-    U, s, Vt = np.linalg.svd(T_target)
     type0_mesh = Type0MZIMesh(N)
-
-    def fit_unitary(target_U, max_it=120, n_tries=4):
-        def cost(p):
-            half = len(p) // 2
-            th, ph = p[:half], p[half:]
-            U_act = type0_mesh._build_unitary(th, ph)
-            return float(np.linalg.norm(target_U - U_act))
-        best_p, best_c = None, float("inf")
-        for _ in range(n_tries):
-            init_p = rng.uniform(0, 2 * np.pi, size=2 * (N ** 2))
-            res = minimize(cost, init_p, method="L-BFGS-B", options={"maxiter": max_it})
-            if res.fun < best_c:
-                best_c = res.fun
-                best_p = res.x
-        half = len(best_p) // 2
-        return best_p[:half], best_p[half:]
-
-    th_u, ph_u = fit_unitary(U)
-    th_v, ph_v = fit_unitary(Vt.T)
+    fit_t0 = type0_mesh.fit_target_matrix(T_target, max_iter=250, n_restarts=6, seed=seed)
+    thetas_t0 = fit_t0["thetas"]
+    s = fit_t0["sigma"]
+    print(f"   Done | Type 0 initial baseline corr: {fit_t0['corr']:.5f}")
 
     print("\n2. Configuring Type 3 Incoherent Mesh (16 phase shifters, depth 5)...")
     type3_mesh = Type3MZIMesh(N)
     fit_t3 = fit_target_matrix(T_target, mesh_type="type3", method="scipy", max_iter=250, n_restarts=6)
     thetas_t3 = fit_t3["thetas"]
+    print(f"   Done | Type 3 initial baseline corr: {fit_t3['corr']:.5f}")
 
     print("\n3. Running Phase Jitter Sweep across both architectures...")
     noise_stds_rad = [0.0, 0.02, 0.05, 0.08, 0.12, 0.18, 0.25]
@@ -87,24 +72,17 @@ def run_architecture_comparison_test(
         corrs_0, corrs_3 = [], []
         for _ in range(num_trials):
             if sigma > 0.0:
-                n_th_u = apply_phase_noise(th_u, sigma, rng=rng)
-                n_ph_u = apply_phase_noise(ph_u, sigma, rng=rng)
-                n_th_v = apply_phase_noise(th_v, sigma, rng=rng)
-                n_ph_v = apply_phase_noise(ph_v, sigma, rng=rng)
+                n_th_0 = apply_phase_noise(thetas_t0, sigma, rng=rng)
                 n_th_3 = apply_phase_noise(thetas_t3, sigma, rng=rng)
+                lo_noise = float(rng.normal(0.0, sigma)) if include_lo_drift else 0.0
             else:
-                n_th_u, n_ph_u = th_u, ph_u
-                n_th_v, n_ph_v = th_v, ph_v
+                n_th_0 = thetas_t0
                 n_th_3 = thetas_t3
+                lo_noise = 0.0
 
             # Forward Type 0
-            M0_c = type0_mesh.forward(n_th_u, n_ph_u, s, n_th_v, n_ph_v)
-            if include_lo_drift and sigma > 0.0:
-                # LO reference arm thermal phase jitter
-                lo_noise = rng.normal(0.0, sigma)
-                M0_detected = np.real(M0_c * np.exp(1j * lo_noise))
-            else:
-                M0_detected = np.real(M0_c)
+            M0_c = type0_mesh.forward(n_th_0, sigma=s, lo_drift=lo_noise)
+            M0_detected = np.real(M0_c)
             corrs_0.append(figure_of_merit_corr(T_target, M0_detected))
 
             # Forward Type 3 (Incoherent power subtraction)

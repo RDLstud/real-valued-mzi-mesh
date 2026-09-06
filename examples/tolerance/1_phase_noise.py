@@ -37,34 +37,13 @@ def fit_type0_mesh(T_target: np.ndarray, max_iter: int = 250, n_restarts: int = 
     Fits Type 0 SVD mesh phase shifters to target matrix T.
     """
     N = T_target.shape[0]
-    rng = np.random.default_rng(seed)
     mesh0 = Type0MZIMesh(N)
-    U, s, Vt = np.linalg.svd(T_target)
-    
-    num_params = 2 * (N ** 2) * 2  # theta_u, phi_u, theta_v, phi_v (4 * N^2)
-    
-    def loss(p):
-        half = N ** 2
-        th_u = p[0:half]
-        ph_u = p[half:2*half]
-        th_v = p[2*half:3*half]
-        ph_v = p[3*half:4*half]
-        M = mesh0.forward(th_u, ph_u, s, th_v, ph_v)
-        return 1.0 - figure_of_merit_corr(T_target, np.real(M))
-        
-    best_p, best_l = None, float("inf")
-    for _ in range(n_restarts):
-        p0 = rng.uniform(0.0, 2.0 * np.pi, size=num_params)
-        res = minimize(loss, p0, method="L-BFGS-B", options={"maxiter": max_iter})
-        if res.fun < best_l:
-            best_l = res.fun
-            best_p = res.x
-            
+    res = mesh0.fit_target_matrix(T_target, max_iter=max_iter, n_restarts=n_restarts, seed=seed)
     return {
         "mesh": mesh0,
-        "thetas": best_p,
-        "sigma_svd": s,
-        "corr": 1.0 - best_l,
+        "thetas": res["thetas"],
+        "sigma_svd": res["sigma"],
+        "corr": res["corr"],
     }
 
 
@@ -82,28 +61,18 @@ def evaluate_type0_phase_noise(
     Monte Carlo evaluation of Type 0 mesh under phase noise.
     """
     rng = np.random.default_rng(seed)
-    N = target.shape[0]
-    half = N ** 2
-    
     mean_corrs, std_corrs, min_corrs, max_corrs = [], [], [], []
     for sigma in noise_stds:
         trial_corrs = []
         for _ in range(num_trials):
             if sigma > 0.0:
                 noisy_p = apply_phase_noise(thetas_nom, sigma, rng=rng)
-                lo_drift = rng.normal(0.0, sigma) if include_lo_drift else 0.0
+                lo_drift = float(rng.normal(0.0, sigma)) if include_lo_drift else 0.0
             else:
                 noisy_p = thetas_nom.copy()
                 lo_drift = 0.0
                 
-            th_u = noisy_p[0:half]
-            ph_u = noisy_p[half:2*half]
-            th_v = noisy_p[2*half:3*half]
-            ph_v = noisy_p[3*half:4*half]
-            
-            M_c = mesh0.forward(th_u, ph_u, sigma_svd, th_v, ph_v)
-            if lo_drift != 0.0:
-                M_c = M_c * np.exp(1j * lo_drift)
+            M_c = mesh0.forward(noisy_p, sigma=sigma_svd, lo_drift=lo_drift)
             c = figure_of_merit_corr(target, np.real(M_c))
             trial_corrs.append(c)
             
