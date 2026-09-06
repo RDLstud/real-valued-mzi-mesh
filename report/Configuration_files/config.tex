@@ -9,7 +9,7 @@
 \newcommand\B{\rule[-1.2ex]{0pt}{0pt}}
 
 % Geometry settings
-\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2.0cm, right=2.0cm, columnsep=0.75cm]{geometry}
+\usepackage[a4paper, top=1.8cm, bottom=1.8cm, left=1.8cm, right=1.8cm, columnsep=0.65cm]{geometry}
 
 % Headers and footers
 \pagestyle{fancy}
@@ -22,20 +22,34 @@
 
 % Format section titles with PoliMi Blue
 \titleformat{\section}
-  {\color{bluePoli}\normalfont\large\bfseries}
-  {\thesection.}{0.5em}{}
-\titleformat{\subsection}
   {\color{bluePoli}\normalfont\normalsize\bfseries}
-  {\thesubsection.}{0.5em}{}
-\titleformat{\subsubsection}
+  {\thesection.}{0.4em}{}
+\titleformat{\subsection}
   {\color{bluePoli}\normalfont\small\bfseries}
-  {\thesubsubsection.}{0.5em}{}
+  {\thesubsection.}{0.4em}{}
+\titleformat{\subsubsection}
+  {\color{bluePoli}\normalfont\footnotesize\bfseries}
+  {\thesubsubsection.}{0.4em}{}
+
+\titlespacing*{\section}{0pt}{5pt plus 1pt minus 1pt}{2pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{4pt plus 1pt minus 1pt}{1.5pt plus 1pt minus 1pt}
+\titlespacing*{\subsubsection}{0pt}{3pt plus 1pt minus 1pt}{1.5pt plus 1pt minus 1pt}
 
 % Caption styling
-\captionsetup{labelfont={bf,color=bluePoli},font=small}
+\captionsetup{labelfont={bf,color=bluePoli},font=small,skip=2pt}
 
 % Lists spacing
-\setlist{noitemsep, topsep=3pt, parsep=0pt, partopsep=0pt}
+\setlist{noitemsep, topsep=1pt, parsep=0pt, partopsep=0pt}
+
+% Math display spacing
+\setlength{\abovedisplayskip}{2pt plus 1pt}
+\setlength{\belowdisplayskip}{2pt plus 1pt}
+\setlength{\abovedisplayshortskip}{1pt plus 1pt}
+\setlength{\belowdisplayshortskip}{1pt plus 1pt}
+
+% Bibliography compact styling
+\setlength{\bibsep}{0pt}
+\renewcommand{\bibfont}{\scriptsize}
 
 % Theorem and Proposition environments
 \declaretheorem[name=Theorem,numberwithin=section]{theorem}

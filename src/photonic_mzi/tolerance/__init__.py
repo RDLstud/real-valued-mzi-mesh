@@ -25,6 +25,7 @@ from .sweeps import (
 from .benchmark import (
     compare_type0_vs_type3_phase_noise,
     compare_architectures_phase_noise,
+    compare_lo_drift_sensitivity,
 )
 
 __all__ = [
@@ -41,5 +42,6 @@ __all__ = [
     # benchmark
     "compare_type0_vs_type3_phase_noise",
     "compare_architectures_phase_noise",
+    "compare_lo_drift_sensitivity",
 ]
 
