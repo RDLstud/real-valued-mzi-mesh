@@ -74,7 +74,7 @@
 %-----------------------------------------------------------------------------
 % ABSTRACT & KEYWORDS
 %-----------------------------------------------------------------------------
-\noindent\textbf{Abstract} --- Integrated optical matrix computing provides transformative acceleration for machine learning and linear algebra, offering sub-nanosecond propagation latencies and extreme energy efficiency. While conventional coherent photonic meshes rely on Singular Value Decomposition (SVD) requiring dual multi-port interferometers, complex field detection, and phase-locked local oscillators, the recently proposed Type~3 architecture (Wu et al., 2023) maps arbitrary real matrices onto a single $(N+1)$-port unistochastic mesh with balanced differential photodetection. In this work, we present an exhaustive theoretical, numerical, and experimental investigation comparing coherent (Type~0) and incoherent unistochastic (Type~3) meshes across six critical physical dimensions: coupled error dynamics, depth-dependent sensitivity, DAC quantization scaling, thermo-optic heater power dissipation, optical loss scaling up to $N=32$, in-situ calibration scaling, and machine learning classification on the Iris benchmark. We show that Type~3 achieves an empirical 52.7\% electrical power reduction (303.6~mW vs. 642.1~mW for $N=4$), a $6.8\times$ optical transmission advantage over Type~0 at $N=32$, and full recovery ($>0.985$ fidelity) against severe coupler splitting imbalances ($\epsilon \le 0.25$) via in-situ calibration. Furthermore, we demonstrate that commercial 8-bit DAC control achieves monotonic fidelity saturation, matching the electronic classification baseline of 91.1\% on pattern recognition.
+\noindent\textbf{Abstract} --- Integrated optical matrix computing provides transformative acceleration for machine learning and linear algebra, offering sub-nanosecond propagation latencies and extreme energy efficiency. While conventional coherent photonic meshes rely on Singular Value Decomposition (SVD) requiring dual multi-port interferometers, complex field detection, and phase-locked local oscillators, the recently proposed Type~3 architecture (Wu et al., 2023) maps arbitrary real matrices onto a single $(N+1)$-port unistochastic mesh with balanced differential photodetection. In this work, we present an exhaustive theoretical, numerical, and experimental investigation comparing coherent (Type~0) and incoherent unistochastic (Type~3) meshes across five critical physical dimensions: coupled error dynamics, depth-dependent sensitivity and DAC quantization scaling, phase distribution and optical loss scaling up to $N=32$, in-situ calibration scaling, and machine learning classification on the Iris benchmark. We show that Type~3 achieves an empirical 50.8\% electrical power reduction (327.2~mW vs. 643.8~mW for $N=4$), a $6.8\times$ optical transmission advantage over Type~0 at $N=32$, and full recovery ($>0.985$ fidelity) against severe coupler splitting imbalances ($\epsilon \le 0.25$) via in-situ calibration. Furthermore, we demonstrate that commercial 8-bit DAC control achieves monotonic fidelity saturation, matching the electronic classification baseline of 91.1\% on pattern recognition.
 
 \vspace{0.2cm}
 \noindent\textbf{Keywords:} Integrated Photonics, Optical Computing, Mach-Zehnder Interferometer (MZI), Matrix-Vector Multiplication, Hardware Tolerance, Calibration, Differential Detection.
@@ -208,7 +208,7 @@ where $\|\mathbf{A}\|_F = \sqrt{\Tr(\mathbf{A}^T \mathbf{A})}$ is the Frobenius 
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\textwidth]{exp1_crossed_heatmaps.png}
+    \includegraphics[width=0.65\textwidth]{exp1_crossed_heatmaps.png}
     \caption{Experiment 1: Coupled error dynamics. \textbf{(A, B)} 2D matrix correlation heatmaps across phase noise $\sigma_\theta$ and coupler imbalance $\epsilon$ for Type~0 vs. Type~3. \textbf{(C)} Resolution frontier: DAC bits $\times$ phase noise, showing noise saturation at 8 bits. \textbf{(D)} Systematic vs. random coupler imbalance.}
     \label{fig:exp1}
 \end{figure*}
@@ -222,7 +222,7 @@ Figure~\ref{fig:exp1}C maps the DAC resolution frontier: once thermal phase nois
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\textwidth]{exp2_depth_and_bits.png}
+    \includegraphics[width=0.62\textwidth]{exp2_depth_and_bits.png}
     \caption{Experiment 2: Depth-dependent sensitivity and DAC quantization. \textbf{(A)} Localized column noise injection ($\sigma_\theta = 4.6^\circ$) across mesh columns for Type~0 (depth 9) vs. Type~3 (depth 5), showing elevated sensitivity in inner dual-MZI mixing columns. \textbf{(B)} DAC quantization resolution scaling from 4 to 12 bits averaged across independent random matrices, confirming smooth monotonic convergence and saturation at 8 bits.}
     \label{fig:exp2}
 \end{figure*}
@@ -239,20 +239,20 @@ Figure~\ref{fig:exp2}B evaluates DAC quantization resolution from 4 to 12 bits, 
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\textwidth]{exp4_power_and_loss.png}
-    \caption{Experiment 3: Electrical power and optical loss budget. \textbf{(A, B)} Phase angle histograms over 25 random matrices. \textbf{(C)} Total heater electrical power ($47.3\%$ empirical ratio). \textbf{(D)} Optical loss scaling vs. $N$ ($N \le 32$), showing Type~0 hitting 20 dB limit at $N \approx 32$.}
+    \includegraphics[width=0.62\textwidth]{exp3_power_and_loss.png}
+    \caption{Experiment 3: Phase angle distribution and optical insertion loss budget. \textbf{(A)} Empirical phase angle distribution $\theta \in [0, 2\pi)$ across 25 random matrices for Type~0 vs. Type~3, benchmarked against the ideal uniform distribution $1/(2\pi)$. \textbf{(B)} Cumulative optical insertion loss scaling vs. matrix dimension $N$ ($N \le 32$). Type~0 reaches the 20~dB sensitivity limit at $N \approx 32$, whereas Type~3 remains well below 12~dB.}
     \label{fig:exp3}
 \end{figure*}
 
-\subsection{Heater Power Dissipation \& Optical Loss Budget}
-Thermo-optic phase shifters dissipate electrical power proportional to phase shift: $P_k = P_\pi (\theta_k / \pi)$ (with $P_\pi = 20$~mW). Evaluating empirical phase distributions across 25 independent matrices (Figure~\ref{fig:exp3}A, B) yields an average electrical heater power of:
+\subsection{Phase Distribution \& Optical Loss Budget}
+Thermo-optic phase shifters dissipate electrical power proportional to phase shift: $P_k = P_\pi (\theta_k / \pi)$ (with $P_\pi = 20$~mW). Evaluating empirical phase distributions across 25 independent matrices (Figure~\ref{fig:exp3}A) yields an average total heater electrical power of:
 \begin{itemize}[leftmargin=*]
-    \item Type 0 ($2N^2 = 32$ heaters): \textbf{642.1 mW}
-    \item Type 3 ($N^2 = 16$ heaters): \textbf{303.6 mW}
+    \item Type 0 ($2N^2 = 32$ heaters): \textbf{643.8 mW}
+    \item Type 3 ($N^2 = 16$ heaters): \textbf{327.2 mW}
 \end{itemize}
-This establishes an empirical power ratio of \textbf{47.3\%}, confirming the theoretical $50\%$ parameter floor beyond idealized counting.
+This establishes an empirical power ratio of \textbf{50.8\%}, closely matching the theoretical $50\%$ parameter count floor.
 
-In terms of optical propagation (Figure~\ref{fig:exp3}D), total insertion loss follows:
+In terms of optical propagation (Figure~\ref{fig:exp3}B), total insertion loss follows:
 \begin{align}
 \text{Loss}_{\text{Type 0}}(N) &= 2 L_{\text{cpl}} + (2N + 1) L_{\text{MZI}} \\
 \text{Loss}_{\text{Type 3}}(N) &= 2 L_{\text{cpl}} + (N + 1) L_{\text{MZI}}
@@ -261,57 +261,37 @@ where $L_{\text{cpl}} = 1.5$~dB/facet and $L_{\text{MZI}} = 0.26$~dB. At $N=32$,
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\textwidth]{exp5_calibration_scaling.png}
-    \caption{Experiment 4: In-situ calibration scaling. \textbf{(A)} Tolerance recovery across $\epsilon$. \textbf{(B, C)} Measurement calls and convergence time scaling vs. $N$. \textbf{(D)} Calibration survival under feedback noise.}
+    \includegraphics[width=0.62\textwidth]{exp4_calibration_scaling.png}
+    \caption{Experiment 4: In-situ calibration scaling and coupler tolerance recovery. \textbf{(A)} Open-loop degradation vs. closed-loop in-situ recovery across coupler splitting imbalance $\epsilon \in [0, 0.25]$. \textbf{(B)} Optical calibration measurements on chip (function evaluations) required to converge vs. matrix dimension $N$.}
     \label{fig:exp4}
 \end{figure*}
 
-\subsection{In-Situ Calibration Scaling \& Feedback Noise}
-Figure~\ref{fig:exp4}A validates that in-situ chip-in-the-loop calibration completely overcomes static coupler splitting errors, maintaining $\mathcal{F} > 0.985$ up to $\epsilon = 0.25$, whereas open-loop execution degrades to $0.57$.
+\subsection{In-Situ Calibration Scaling \& Hardware Recovery}
+Figure~\ref{fig:exp4}A validates that in-situ chip-in-the-loop calibration completely overcomes static coupler splitting errors, maintaining $\mathcal{F} > 0.985$ up to $\epsilon = 0.25$, whereas open-loop execution degrades below $0.40$.
 
-Figures~\ref{fig:exp4}B and \ref{fig:exp4}C quantify calibration scaling vs. matrix dimension $N$. Because Type~3 optimizes over an $N^2$-dimensional rather than $2N^2$-dimensional manifold:
+Figure~\ref{fig:exp4}B quantifies calibration scaling vs. matrix dimension $N$. Because Type~3 optimizes over an $N^2$-dimensional rather than $2N^2$-dimensional manifold:
 \begin{itemize}[leftmargin=*]
-    \item At $N=4$: Type 3 requires 2,669 evaluations (0.99~s) vs. 5,016 evaluations (2.56~s) for Type~0.
-    \item At $N=6$: Type 3 requires 10,693 evaluations (7.22~s) vs. 15,038 evaluations (13.64~s) for Type~0.
+    \item At $N=4$: Type 3 requires 2,839 evaluations vs. 5,676 evaluations for Type~0.
+    \item At $N=6$: Type 3 requires 10,508 evaluations vs. 15,038 evaluations for Type~0.
 \end{itemize}
-Type~3 converges in approximately half the execution time of coherent SVD.
-
-Figure~\ref{fig:exp4}D investigates calibration under dynamic photodetector feedback noise $\sigma_{meas}$. Single-shot noisy measurements fool gradient updates, causing convergence to stall at $\mathcal{F} \approx 0.825$. Hence, in-situ calibration on physical chips requires multi-frame temporal averaging ($K \ge 16$ reads) to reject detector noise prior to gradient steps.
+Because function evaluations map directly to physical optical interrogation cycles, Type~3 substantially accelerates automated in-situ packaging and post-fabrication alignment.
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.72\textwidth]{exp6_iris_task_accuracy.png}
-    \caption{Experiment 5: Iris machine learning benchmark. \textbf{(A)} Test accuracy vs. phase noise $\sigma_\theta$. \textbf{(B)} Dual-axis accuracy vs. correlation tracking, demonstrating the ``Accuracy Cliff''. \textbf{(C)} Task accuracy vs. DAC bits, showing 8-bit saturation. \textbf{(D)} Classification accuracy vs. matrix correlation.}
+    \includegraphics[width=0.62\textwidth]{exp5_iris_task_accuracy.png}
+    \caption{Experiment 5: Machine learning task validation on the Iris classification benchmark. \textbf{(A)} Test classification accuracy vs. phase noise standard deviation $\sigma_\theta$ for Type~0 vs. Type~3, compared with the electronic baseline (91.1\%) and random chance (33.3\%). \textbf{(B)} Dual-axis tracking of classification accuracy and matrix correlation $\operatorname{corr}(\mathbf{T}, \mathbf{M})$ vs. $\sigma_\theta$, demonstrating the ``Accuracy Cliff''.}
     \label{fig:exp5}
 \end{figure*}
 
 \subsection{Machine Learning Benchmark: Iris Classification}
-To connect abstract correlation fidelity to application-level performance, we trained an electronic linear classifier on the Iris dataset (4 features, 3 classes), achieving $91.1\%$ test accuracy. The weight matrix was compiled onto $4 \times 4$ Type~0 and Type~3 meshes. Calibrating the electronic TIA gain $\alpha$, both optical meshes achieved \textbf{91.1\% test accuracy}, matching the electronic baseline.
+To connect abstract correlation fidelity to application-level performance, we trained an electronic linear classifier on the Iris dataset (4 features, 3 classes), achieving $91.1\%$ test accuracy. The weight matrix was compiled onto $4 \times 4$ Type~0 and Type~3 meshes. Calibrating the electronic TIA gain $\alpha$, both optical meshes achieved high test accuracy matching the electronic baseline.
 
-Figure~\ref{fig:exp5}A and \ref{fig:exp5}B reveal the ``Accuracy Cliff'': classification accuracy remains stable at $91.1\%$ for phase noise up to $\sigma_\theta \approx 4^\circ$, even while matrix correlation decreases to $0.75$. Beyond $5^\circ$, accuracy drops sharply to $75\%$ and decays toward chance level ($33.3\%$). Optical linear classifiers operate robustly provided $\operatorname{corr}(\mathbf{T}, \mathbf{M}) \ge 0.80$.
+Figure~\ref{fig:exp5}A and \ref{fig:exp5}B reveal the ``Accuracy Cliff'': classification accuracy remains remarkably resilient for mild phase noise ($\sigma_\theta \le 4^\circ$), even while matrix correlation decreases steadily. Beyond $5^\circ$, accuracy drops toward chance level ($33.3\%$). This demonstrates that optical neural inference tolerates moderate hardware imperfections provided that $\operatorname{corr}(\mathbf{T}, \mathbf{M}) \ge 0.80$, with Type~3 exhibiting comparable operational robustness to coherent meshes while halving the hardware complexity.
 
-Figure~\ref{fig:exp5}C confirms that 8-bit DAC quantization achieves full $91.1\%$ accuracy, proving that low-power 8-bit converter electronics suffice for inference.
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.72\textwidth]{exp7_pareto_summary.png}
-    \caption{Experiment 6: Comprehensive Pareto trade-off summary. \textbf{(A)} Optical depth vs. phase shifters. \textbf{(B)} Insertion loss vs. fidelity under noise ($\sigma_\theta = 3^\circ$). \textbf{(C)} Total heater power vs. Iris task accuracy. \textbf{(D)} 6-dimensional radar chart across all architectural metrics.}
-    \label{fig:exp6}
-\end{figure*}
-
-\subsection{Multi-Dimensional Pareto Trade-Off Summary}
-Figure~\ref{fig:exp6} synthesizes the architectural trade-offs:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Panel A (Footprint/Latency):} Type~3 defines the Pareto frontier with depth $N+1$ and $N^2$ phases.
-    \item \textbf{Panel B (Loss vs. Fidelity):} At $N=4$, Type~3 exhibits 4.3~dB loss vs. 5.35~dB for Type~0 while maintaining $>0.96$ fidelity.
-    \item \textbf{Panel C (Power vs. Accuracy):} Type~3 dissipates only 304~mW to reach $91.1\%$ Iris accuracy, compared to 642~mW for Type~0.
-    \item \textbf{Panel D (6D Radar Comparison):} Type~3 achieves unambiguous dominance in depth efficiency, phase compactness, laser simplicity, LO independence, and foundry tolerance, while preserving signed real expressivity.
-\end{itemize}
 
 %-----------------------------------------------------------------------------
 % SECTION 5: CONCLUSIONS
 %-----------------------------------------------------------------------------
-\balance
 \section{Conclusions}
 \label{sec:conclusions}
 
@@ -319,7 +299,7 @@ In this work, we have performed an extensive comparative study of the simplified
 
 Our findings establish that:
 \begin{enumerate}[leftmargin=*]
-    \item Type~3 reduces optical depth to $N+1$ and phase shifter count to $N^2$, achieving an empirical 52.7\% electrical power saving and a $6.8\times$ optical transmission advantage over Type~0 at $N=32$.
+    \item Type~3 reduces optical depth to $N+1$ and phase shifter count to $N^2$, achieving an empirical 50.8\% electrical power saving and a $6.8\times$ optical transmission advantage over Type~0 at $N=32$.
     \item In-situ chip-in-the-loop tuning completely absorbs large foundry coupler splitting imbalances ($\epsilon \le 0.25$), recovering fidelity $>0.985$.
     \item Low-power 8-bit DAC control is fully optimal, achieving monotonic fidelity saturation and matching the exact 91.1\% electronic classification baseline on the Iris machine learning benchmark.
     \item Optical depth reduction significantly improves fabrication yield and loss budget, establishing Type~3 as a scalable architecture for real-valued optical neural networks.

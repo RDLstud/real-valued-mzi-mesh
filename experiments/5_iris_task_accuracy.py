@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """
-Experiment 6: Tie Abstract Fidelity Metric to Task Performance (Iris Classification)
-====================================================================================
+Experiment 5: Optical Classification Accuracy vs. Matrix Fidelity (Iris Benchmark)
+===================================================================================
 1. Trains a real-valued 4x4 linear classifier on the Iris dataset (4 features, 3 classes).
 2. Compiles the optical weight matrix onto Type 0 and Type 3 MZI meshes.
 3. Sweeps Phase Noise sigma_theta and evaluates:
-   - Matrix correlation corr(T, M)
-   - Classification accuracy (%)
-4. Sweeps DAC quantization bit-depth B and evaluates:
-   - Matrix correlation vs accuracy
-5. Analyzes the "Accuracy Cliff" (does accuracy drop linearly with corr or abruptly?).
+   - Iris classification accuracy (%) for Type 0 vs. Type 3.
+   - Dual-axis tracking of accuracy vs. matrix correlation ("The Accuracy Cliff").
 """
 
 import sys
@@ -31,17 +28,16 @@ from photonic_mzi import (
     fit_target_matrix,
     figure_of_merit_corr,
     apply_phase_noise,
-    apply_dac_quantization,
 )
 
 
-def run_experiment_6(
+def run_experiment_5(
     seed: int = 42,
     output_dir: str = "report/Images",
     num_trials: int = 25,
 ):
     print("=" * 75)
-    print("EXPERIMENT 6: OPTICAL CLASSIFICATION ACCURACY VS. MATRIX FIDELITY")
+    print("EXPERIMENT 5: OPTICAL CLASSIFICATION ACCURACY VS. MATRIX FIDELITY")
     print(f"Iris Dataset (4 features, 3 classes) | Seed: {seed} | Trials: {num_trials}")
     print("=" * 75)
 
@@ -50,7 +46,7 @@ def run_experiment_6(
     out_path.mkdir(parents=True, exist_ok=True)
 
     # 1. Prepare Iris Dataset & Train Classifier
-    print("\n[1/4] Training linear classifier on Iris dataset...")
+    print("\n[1/3] Training linear classifier on Iris dataset...")
     iris = load_iris()
     X, y = iris.data, iris.target
     X_train, X_test, y_train, y_test = train_test_split(
@@ -79,7 +75,7 @@ def run_experiment_6(
     T_iris = T_iris / (2.0 * T_norm_factor)
 
     # 2. Compile onto Type 0 and Type 3 meshes
-    print("\n[2/4] Compiling 4x4 classifier matrix onto Type 0 and Type 3 photonic meshes...")
+    print("\n[2/3] Compiling 4x4 classifier matrix onto Type 0 and Type 3 photonic meshes...")
     mesh0 = Type0MZIMesh(4)
     fit_0 = mesh0.fit_target_matrix(T_iris, max_iter=300, n_restarts=8, seed=seed)
     thetas_0 = fit_0["thetas"]
@@ -115,9 +111,9 @@ def run_experiment_6(
     print(f"   Type 3 Baseline Test Accuracy: {evaluate_classifier_3(M3_base):.1f}%")
 
     # =========================================================================
-    # PART 1: Phase Noise Sweep (Accuracy vs. Corr)
+    # Phase Noise Sweep (Accuracy vs. Corr)
     # =========================================================================
-    print("\n[3/4] Sweeping Phase Noise (evaluating Accuracy vs Matrix Corr)...")
+    print("\n[3/3] Sweeping Phase Noise (evaluating Accuracy vs Matrix Corr)...")
     sigma_sweep = np.linspace(0.0, 0.25, 11)  # ~0 to 14.3 degrees
     sig_deg = sigma_sweep * 180.0 / np.pi
 
@@ -146,103 +142,55 @@ def run_experiment_6(
         acc_t0_mean.append(np.mean(a0_trials))
 
     # =========================================================================
-    # PART 2: DAC Quantization Sweep (Accuracy vs. Corr)
+    # PLOTTING: 2-Panel Figure
     # =========================================================================
-    print("\n[4/4] Sweeping DAC Bit Depth (evaluating Accuracy vs Matrix Corr)...")
-    dac_bits = [4, 5, 6, 7, 8, 9, 10, 12, 14, 16]
-    dac_corr_3, dac_acc_3 = [], []
-    dac_corr_0, dac_acc_0 = [], []
-
-    for b in dac_bits:
-        # Type 3
-        q_th3 = apply_dac_quantization(thetas_3, bits=b)
-        M3_q = mesh3.forward(q_th3)
-        dac_corr_3.append(figure_of_merit_corr(W_weights, M3_q[:3, :4]))
-        dac_acc_3.append(evaluate_classifier_3(M3_q))
-
-        # Type 0
-        q_th0 = apply_dac_quantization(thetas_0, bits=b)
-        M0_q = np.real(mesh0.forward(q_th0, sigma=sigma_svd))
-        dac_corr_0.append(figure_of_merit_corr(W_weights, M0_q[:3, :4]))
-        dac_acc_0.append(evaluate_classifier_0(M0_q))
-
-    # =========================================================================
-    # PLOTTING: 4-Panel Figure
-    # =========================================================================
-    fig = plt.figure(figsize=(16, 12), dpi=300)
+    print("\nGenerating Streamlined 2-Panel Figure...")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.2), dpi=300)
 
     # Subplot 1: Task Accuracy vs Phase Noise
-    ax1 = fig.add_subplot(2, 2, 1)
-    ax1.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7, label="Type 3 Test Accuracy (%)")
-    ax1.plot(sig_deg, acc_t0_mean, "s--", color="#ff7f0e", lw=2.4, ms=7, label="Type 0 Test Accuracy (%)")
+    ax1.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3: Simplified Mesh")
+    ax1.plot(sig_deg, acc_t0_mean, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0: Coherent SVD")
     ax1.axhline(base_test_acc, color="black", linestyle=":", lw=1.5, label=f"Electronic Baseline ({base_test_acc:.1f}%)")
     ax1.axhline(33.33, color="gray", linestyle="--", lw=1.2, label="Random Guess (33.3%)")
-    ax1.set_title(r"(A) Iris Classification Accuracy vs. Phase Noise $\sigma_\theta$", fontsize=12, fontweight="bold")
-    ax1.set_xlabel(r"Phase Noise Standard Deviation $\sigma_\theta$ (deg)", fontsize=11)
-    ax1.set_ylabel("Classification Accuracy (%)", fontsize=11)
+    ax1.set_title(r"(A) Iris Classification Accuracy vs. Phase Noise $\sigma_\theta$", fontsize=12, fontweight="bold", pad=10)
+    ax1.set_xlabel(r"Phase Noise Standard Deviation $\sigma_\theta$ (deg)", fontsize=11, labelpad=6)
+    ax1.set_ylabel("Classification Accuracy (%)", fontsize=11, labelpad=6)
     ax1.set_ylim(25, 103)
-    ax1.grid(True, alpha=0.4)
-    ax1.legend(loc="lower left", framealpha=0.9, fontsize=9.5)
+    ax1.grid(True, linestyle=":", alpha=0.6)
+    ax1.legend(loc="lower left", framealpha=0.92, fontsize=10)
 
     # Subplot 2: Dual Axis: Accuracy and Corr vs Phase Noise (The Accuracy Cliff)
-    ax2 = fig.add_subplot(2, 2, 2)
     ax2_r = ax2.twinx()
-    l1 = ax2.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7, label="Type 3 Accuracy (%)")
-    l2 = ax2_r.plot(sig_deg, corr_t3_mean, "^--", color="#d62728", lw=2.2, ms=7, label=r"Type 3 Matrix $\mathrm{corr}$")
-    ax2.set_title(r"(B) Accuracy vs. Correlation Tracking (The Accuracy Cliff)", fontsize=12, fontweight="bold")
-    ax2.set_xlabel(r"Phase Noise $\sigma_\theta$ (deg)", fontsize=11)
-    ax2.set_ylabel("Classification Accuracy (%)", color="#1f77b4", fontsize=11)
-    ax2_r.set_ylabel(r"Matrix Correlation $\mathrm{corr}(T, M)$", color="#d62728", fontsize=11)
+    l1 = ax2.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3 Accuracy (%)")
+    l2 = ax2_r.plot(sig_deg, corr_t3_mean, "^--", color="#d62728", lw=2.2, ms=7.5, label=r"Type 3 Matrix $\mathrm{corr}(\mathbf{T}, \mathbf{M})$")
+    ax2.set_title(r"(B) Accuracy vs. Correlation Tracking (The Accuracy Cliff)", fontsize=12, fontweight="bold", pad=10)
+    ax2.set_xlabel(r"Phase Noise Standard Deviation $\sigma_\theta$ (deg)", fontsize=11, labelpad=6)
+    ax2.set_ylabel("Classification Accuracy (%)", color="#1f77b4", fontsize=11, labelpad=6)
+    ax2_r.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", color="#d62728", fontsize=11, labelpad=6)
     ax2.tick_params(axis="y", labelcolor="#1f77b4")
     ax2_r.tick_params(axis="y", labelcolor="#d62728")
     ax2.set_ylim(25, 103)
     ax2_r.set_ylim(0.40, 1.02)
-    ax2.grid(True, alpha=0.4)
+    ax2.grid(True, linestyle=":", alpha=0.6)
     lines = l1 + l2
     labels = [l.get_label() for l in lines]
-    ax2.legend(lines, labels, loc="lower left", framealpha=0.9, fontsize=9.5)
-
-    # Subplot 3: Accuracy & Corr vs DAC Bits
-    ax3 = fig.add_subplot(2, 2, 3)
-    ax3.plot(dac_bits, dac_acc_3, "o-", color="#1f77b4", lw=2.4, ms=7, label="Type 3 Accuracy (%)")
-    ax3.plot(dac_bits, dac_acc_0, "s--", color="#ff7f0e", lw=2.4, ms=7, label="Type 0 Accuracy (%)")
-    ax3.axvline(8, color="purple", linestyle=":", lw=1.8, label="8-bit Saturation Knee")
-    ax3.set_title(r"(C) Task Accuracy vs. DAC Quantization Resolution", fontsize=12, fontweight="bold")
-    ax3.set_xlabel("DAC Bit Depth (Bits)", fontsize=11)
-    ax3.set_ylabel("Classification Accuracy (%)", fontsize=11)
-    ax3.set_xticks(dac_bits)
-    ax3.set_ylim(50, 103)
-    ax3.grid(True, alpha=0.4)
-    ax3.legend(loc="lower right", framealpha=0.9, fontsize=9.5)
-
-    # Subplot 4: Accuracy vs Correlation Scatter / Transfer Curve
-    ax4 = fig.add_subplot(2, 2, 4)
-    ax4.scatter(corr_t3_mean, acc_t3_mean, color="#1f77b4", s=80, edgecolors="black", label="Type 3 Noise Sweep Points")
-    ax4.scatter(dac_corr_3, dac_acc_3, color="#2ca02c", marker="D", s=90, edgecolors="black", label="Type 3 DAC Sweep Points")
-    ax4.axvline(0.95, color="red", linestyle="--", lw=1.5, label="Safe Threshold (corr = 0.95)")
-    ax4.set_title(r"(D) Task Accuracy vs. Matrix Correlation $\mathrm{corr}(T, M)$", fontsize=12, fontweight="bold")
-    ax4.set_xlabel(r"Matrix Correlation $\mathrm{corr}(T, M)$", fontsize=11)
-    ax4.set_ylabel("Task Classification Accuracy (%)", fontsize=11)
-    ax4.set_xlim(0.40, 1.02)
-    ax4.set_ylim(25, 103)
-    ax4.grid(True, alpha=0.4)
-    ax4.legend(loc="lower right", framealpha=0.9, fontsize=9.5)
+    ax2.legend(lines, labels, loc="lower left", framealpha=0.92, fontsize=10)
 
     plt.tight_layout()
-    fig_file = out_path / "exp6_iris_task_accuracy.png"
+    fig_file = out_path / "exp5_iris_task_accuracy.png"
     plt.savefig(fig_file, bbox_inches="tight")
     plt.close()
-    print(f"\n[+] Experiment 6 complete! Plot saved to: {fig_file.resolve()}")
+    print(f"\n[+] Experiment 5 complete! Plot saved to: {fig_file.resolve()}")
 
     return {
-        "sigma_sweep": sigma_sweep,
+        "sig_deg": sig_deg,
         "acc_t3_mean": acc_t3_mean,
+        "acc_t0_mean": acc_t0_mean,
         "corr_t3_mean": corr_t3_mean,
-        "dac_bits": dac_bits,
-        "dac_acc_3": dac_acc_3,
-        "dac_corr_3": dac_corr_3,
+        "corr_t0_mean": corr_t0_mean,
+        "base_test_acc": base_test_acc,
     }
 
 
 if __name__ == "__main__":
-    run_experiment_6()
+    run_experiment_5()
