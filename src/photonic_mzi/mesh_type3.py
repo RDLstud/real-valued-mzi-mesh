@@ -58,6 +58,11 @@ class Type3MZIMesh:
             else:
                 self.epsilon = np.resize(arr, self.total_mzis)
 
+    @property
+    def num_mzis(self) -> int:
+        """Total number of physical 2x2 MZI blocks in the mesh."""
+        return self.total_mzis
+
     def _get_alpha(self, mzi_idx: int) -> float:
         return float(self.alpha[mzi_idx % len(self.alpha)])
 

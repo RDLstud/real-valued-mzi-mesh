@@ -30,6 +30,7 @@ from .tolerance import (
     evaluate_dac_resolution,
     compare_type0_vs_type3_phase_noise,
     compare_architectures_phase_noise,
+    compare_lo_drift_sensitivity,
 )
 
 __all__ = [
@@ -62,5 +63,6 @@ __all__ = [
     "evaluate_dac_resolution",
     "compare_type0_vs_type3_phase_noise",
     "compare_architectures_phase_noise",
+    "compare_lo_drift_sensitivity",
 ]
 

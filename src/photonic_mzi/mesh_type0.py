@@ -49,6 +49,11 @@ class Type0MZIMesh:
             arr = np.asarray(epsilon, dtype=float)
             self.epsilon = np.resize(arr, total_mzis)
 
+    @property
+    def num_mzis(self) -> int:
+        """Total number of physical 2x2 MZI blocks across both U and V meshes."""
+        return 2 * self.mzis_per_unitary
+
     def _build_unitary(
         self,
         thetas: np.ndarray,

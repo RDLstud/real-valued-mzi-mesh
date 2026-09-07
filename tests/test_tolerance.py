@@ -137,3 +137,28 @@ def test_compare_all_architectures():
         assert f"{arch}_mean" in res
         assert f"{arch}_std" in res
         assert res[f"{arch}_mean"][0] > 0.95
+
+def test_compare_lo_drift_sensitivity():
+    from photonic_mzi import compare_lo_drift_sensitivity
+    target = np.array([[0.3, -0.1], [0.2, 0.4]])
+    archs = ["type0", "type3", "gridunitary", "fftunitary"]
+    res = compare_lo_drift_sensitivity(
+        target,
+        architectures=archs,
+        lo_drifts=[0.0, np.pi / 2, np.pi],
+        internal_phase_noise=0.0,
+        stochastic_lo=False,
+        seed=42,
+    )
+    for arch in archs:
+        assert f"{arch}_mean" in res
+        assert f"{arch}_std" in res
+        assert res[f"{arch}_mean"][0] > 0.90
+
+    # Type 3 must be completely immune: value at lo_drift=pi must equal value at lo_drift=0
+    assert np.isclose(res["type3_mean"][0], res["type3_mean"][2])
+
+    # Coherent architectures must experience degradation under pi/2 or pi drift
+    assert res["type0_mean"][1] < res["type0_mean"][0]
+    assert res["gridunitary_mean"][1] < res["gridunitary_mean"][0]
+
