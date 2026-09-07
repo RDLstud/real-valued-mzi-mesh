@@ -4,7 +4,7 @@
 
 In optical matrix computing, the fundamental physical objective is synthesizing an arbitrary real-valued linear transformation $\mathbf{y} = \mathbf{M} \mathbf{x}$, where $\mathbf{M} \in \mathbb{R}^{N \times N}$ and $\mathbf{x} \in \mathbb{R}^N$, with minimal optical propagation loss, lowest electrical power consumption, and maximum resilience against fabrication and thermal variations.
 
-Two competing architectural philosophies govern integrated Mach-Zehnder Interferometer (MZI) meshes:
+Three primary architectural philosophies govern integrated Mach-Zehnder Interferometer (MZI) meshes:
 
 1. **Coherent Field Optical Computing (Type 0 / Clements / Reck)**:
    - Encodes data into the complex optical electric field vector $\bm{E} \in \mathbb{C}^N$.
@@ -48,9 +48,9 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
   $$P_{out, k} = \sum_{j=1}^N |a_{kj}|^2 P_{in, j}, \quad k \in \{1, \dots, N+1\}$$
   where $\mathbf{B}$ with $b_{kj} = |a_{kj}|^2$ is a unistochastic matrix ($\sum_k b_{kj} = 1$, $\sum_j b_{kj} = 1$).
 - **Differential Subtraction Modes**:
-  1. *Reference Port Subtraction (Eq. 5)*:
+  1. *Reference Port Subtraction*:
      $$M_{ij} = |a_{i+1, j}|^2 - |a_{1, j}|^2, \quad i, j \in \{1, \dots, N\}$$
-  2. *Adjacent Port Subtraction (Eq. 6)*:
+  2. *Adjacent Port Subtraction*:
      $$M_{ij} = |a_{i, j}|^2 - |a_{i+1, j}|^2, \quad i, j \in \{1, \dots, N\}$$
 - **Scale Invariance & Transimpedance Gain**: The optical output $M_{ij} \in [-1, 1]$ is scaled electronically by a fixed TIA gain $\alpha$:
   $$\alpha = \frac{\operatorname{Tr}(\mathbf{T}^T \mathbf{M})}{\|\mathbf{M}\|_F^2}$$
@@ -66,23 +66,23 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
 - **Representational Bounds**: For any unitary matrix $\mathbf{U} \in \mathrm{U}(N)$, the elements satisfy $-1 \le \operatorname{Re}(U_{ij}) \le 1$. An arbitrary target real matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ is fitted via multi-start optimization up to an electronic scale factor $\alpha$: $\mathbf{T} \approx \alpha \operatorname{Re}(\mathbf{U})$.
 - **Trade-Off**: Offers the lowest optical depth ($N$ or $\log_2 N$) and insertion loss among signed real architectures, but retains the high operational complexity of coherent photonics (sub-MHz linewidth laser, LO phase locking, carrier drift sensitivity).
 
-
 ---
 
 ## 3. Head-to-Head Architectural Comparison
 
-| Performance Metric | Type 0 (Coherent SVD) | Pseudo-Real (Tian et al. 2022) | Type 1 (Incoherent Positive) | Type 3 (Simplified Real) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Mathematical Domain** | Complex $\mathbb{C}^{N \times N}$ | Signed Real $\mathbb{R}^{N \times N}$ | Non-negative Real $\mathbb{R}_+^{N \times N}$ | **Signed Real $\mathbb{R}^{N \times N}$** |
-| **Phase Shifter Count** | $2N^2$ ($32$ for $N=4$) | $N^2$ ($16$ for $N=4$) | $N(N-1)/2$ ($6$ for $N=4$) | **$N^2$ ($16$ for $N=4$)** |
-| **Optical Depth (Columns)** | $2N + 1$ ($9$ for $N=4$) | $N$ ($4$) [$\log_2 N = 2$ for FFT] | $N$ ($4$ for $N=4$) | **$N + 1$ ($5$ for $N=4$)** |
-| **Insertion Loss @ $N=16$** | **$11.6$ dB** | $7.2$ dB | $7.2$ dB | **$7.4$ dB** ($4.2$ dB advantage) |
-| **Insertion Loss @ $N=32$** | **$19.9$ dB** (Hits limit) | $11.3$ dB | $11.3$ dB | **$11.6$ dB** ($8.3$ dB advantage) |
-| **Electrical Heater Power ($N=4$)** | **$642.1$ mW** | $304.2$ mW | $114.0$ mW | **$303.6$ mW** ($47.3\%$ ratio) |
-| **Required Photodetectors** | $2N$ + LO Mixers | $N$ Balanced + LO Mixers | $N$ | **$N+1$ Balanced (No LO)** |
-| **Laser Coherence Requirement** | Sub-MHz linewidth, phase-locked | Sub-MHz linewidth, phase-locked | Incoherent / Multi- $\lambda$ | **Incoherent / Multi- $\lambda$** |
-| **Local Oscillator Needed?** | **Yes** (Strict phase tracking) | **Yes** (In-phase tracking) | No | **No** |
-| **Coupler Imbalance Tolerance** | Low (Breaks unitarity) | Medium | Medium | **Extremely High** (Absorbed in situ) |
+| Performance Metric | Type 0 (Coherent SVD) | Pseudo-Real (Tian et al. 2022) | Type 1 (Incoherent Positive) | Type 2 (Excess Ref Port) | Type 3 (Simplified Real) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Mathematical Domain** | Complex $\mathbb{C}^{N \times N}$ | Signed Real $\mathbb{R}^{N \times N}$ | Non-negative Real $\mathbb{R}_+^{N \times N}$ | Signed Real $\mathbb{R}^{N \times N}$ | **Signed Real $\mathbb{R}^{N \times N}$** |
+| **Phase Shifter Count** | $2N^2$ ($32$ for $N=4$) | $N^2$ ($16$ for $N=4$) | $N(N-1)/2$ ($6$ for $N=4$) | $N^2$ ($16$ for $N=4$) | **$N^2$ ($16$ for $N=4$)** |
+| **Optical Depth (Columns)** | $2N + 1$ ($9$ for $N=4$) | $N$ ($4$) [$\log_2 N = 2$ for FFT] | $2N + 1$ ($9$ for $N=4$) | $2N + 1$ ($9$ for $N=4$) | **$N + 1$ ($5$ for $N=4$)** |
+| **Insertion Loss @ $N=16$** | **$11.6$ dB** | $7.2$ dB | $11.6$ dB | $11.6$ dB | **$7.4$ dB** ($4.2$ dB advantage) |
+| **Insertion Loss @ $N=32$** | **$19.9$ dB** (Hits limit) | $11.3$ dB | $19.9$ dB | $19.9$ dB | **$11.6$ dB** ($8.3$ dB advantage) |
+| **Electrical Heater Power ($N=4$)** | **$643.8$ mW** | $304.2$ mW | $114.0$ mW | $320.5$ mW | **$327.2$ mW** ($50.8\%$ ratio) |
+| **Required Photodetectors** | $2N$ + LO Mixers | $N$ Balanced + LO Mixers | $N$ | $N$ Balanced | **$N$ Balanced (No LO)** |
+| **Laser Coherence Requirement** | Sub-MHz linewidth, phase-locked | Sub-MHz linewidth, phase-locked | Incoherent / Multi-$\lambda$ | Incoherent / Multi-$\lambda$ | **Incoherent / Multi-$\lambda$** |
+| **Local Oscillator Needed?** | **Yes** (Strict phase tracking) | **Yes** (In-phase tracking) | No | **No** | **No** |
+| **LO Drift Sensitivity** | Catastrophic ($\mathcal{F} \to 0$ at $90^\circ$) | Catastrophic ($\mathcal{F} \to 0$ at $90^\circ$) | Immune (No LO) | **100% Immune** | **100% Immune** |
+| **Coupler Imbalance Tolerance** | Low (Breaks unitarity) | Medium | Medium | High | **Extremely High** (Absorbed in situ) |
 
 ---
 
@@ -107,7 +107,7 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
 * **Multi-Matrix DAC Quantization Scaling (Panel B)**:
   - Averaged across independent random matrices, quantization distortion decays smoothly and strictly monotonically as bit depth increases from 4 to 12 bits.
   - At bit depths $B < 6$, phase truncation introduces severe distortion ($\operatorname{corr} < 0.95$).
-  - At $B = 8$ bits, both Type 0 and Type 3 achieve $> 0.985$ fidelity ($> 0.999$ for Type 0), proving that 8-bit DACs are the optimal operating point, eliminating artificial single-matrix discretization anomalies.
+  - At $B = 8$ bits, both Type 0 and Type 3 achieve $> 0.985$ fidelity ($> 0.999$ for Type 0), proving that 8-bit DACs are the optimal operating point.
 
 ### Experiment 3: Phase Distribution & Optical Insertion Loss Budget
 * **Empirical Phase Angle Distribution (Panel A)**:
@@ -141,6 +141,31 @@ For ideal couplers ($\epsilon = 0$), $\mathbf{T}_{\text{DC}} = \frac{1}{\sqrt{2}
   - Dual-axis tracking reveals that classification accuracy remains resilient at $\sim 85\%$ even when matrix correlation has degraded to $\sim 0.80$.
   - Beyond $5^\circ$ phase noise, correlation drops steeply toward $0.50$ and classification accuracy exhibits a cliff drop.
   - Safe operating condition: Optical linear classifiers operate robustly provided that $\operatorname{corr}(\mathbf{T}, \mathbf{M}) \ge 0.80$, with Type 3 matching the fault-tolerance profile of coherent meshes while eliminating the local oscillator and phase-locking overhead.
+
+### Experiment 6: Figure of Merit Scaling vs. Matrix Dimension $N$ Under Phase Noise
+* **Scientific Motivation**:
+  - Investigates whether the optical depth reduction ($N+1$ vs $2N+1$) translates into superior noise resilience during scaling ($N \in [2, 8]$).
+  - Cumulative phase variance scales as $\sim 2N \sigma_\theta^2$ in Type 0 vs $\sim (N+1)\sigma_\theta^2$ in Type 3.
+  - SVD coordinate frame rotation: Small perturbations rotate singular matrices $\mathbf{U}$ and $\mathbf{V}^\dagger$, amplifying errors on small singular values. In Type 3, weights are bounded differences of unistochastic elements $M_{ij} \in [-1, 1]$, preventing modal runaway.
+* **Empirical Findings (`report/Images/study_noise_vs_dimension.png`)**:
+  - Across $\sigma_\theta \in \{2.0^\circ, 4.0^\circ, 6.0^\circ\}$, Type 3 systematically maintains higher fidelity than Type 0 for all $N$.
+  - At $\sigma_\theta = 2.0^\circ$, Type 3 maintains $\mathcal{F} > 0.95$ up to $N=8$, while Type 0 drops below $0.95$ around $N=6$.
+  - At $\sigma_\theta = 6.0^\circ$ and $N=8$, Type 0 experiences fidelity loss $\Delta \operatorname{corr} \approx 0.22$, whereas Type 3 experiences $\Delta \operatorname{corr} \approx 0.14$ (a $36\%$ relative reduction in error).
+* **Physical Non-Vanishing Norm Constraint**:
+  - In scale-invariant correlation optimization, unconstrained solvers can find extinguished states ($\|\mathbf{M}\|_F \to 0$, $I_{out} \approx I_{ref}$) which are fragile under noise. Enforcing $\|\mathbf{M}\|_F \ge 0.15$ ensures robust, noise-resilient operating points.
+
+### Experiment 7: Comprehensive Unified Benchmark Across All 5 Topologies
+* **The "Type 1 Sign Barrier" (`all_topologies_comparison.png` Panel A)**:
+  - Tested on positive matrices ($T_{ij} \ge 0$), all five topologies achieve $\mathcal{F} \ge 0.999$.
+  - On signed matrices ($T_{ij} \in \mathbb{R}$), **Type 1 fails completely** ($\mathcal{F} \approx 0.57$). Optical intensity $|E|^2 \ge 0$ is non-negative and cannot implement negative weights without balanced differential detection. Types 0, 2, 3, and Pseudo-Real achieve $\mathcal{F} > 0.998$.
+* **Local Oscillator Phase Drift Immunity (Panel B)**:
+  - Sweeping LO path phase error $\Delta \phi_{\text{LO}} \in [0^\circ, 90^\circ]$ destroys coherent architectures (Type 0 and Pseudo-Real collapse to $\mathcal{F} \approx 0.20$ as real and imaginary field quadratures mix).
+  - Incoherent differential architectures (Type 2 and Type 3) are **100% immune** (flat horizontal line at $1.000$) because they require zero local oscillators or coherent phase tracking.
+* **Phase Jitter Noise Tolerance (Panel C)**:
+  - Type 3 and Type 2 exhibit gradual, graceful degradation under thermal jitter, maintaining usable correlation ($\ge 0.90$) up to $\sigma_\theta \approx 4.5^\circ$.
+* **Hardware Physical Footprint (Panel D)**:
+  - Optical depth: 9 (Types 0, 1, 2) vs. 5 (Type 3) and 4 (Pseudo-Real).
+  - Active heaters ($N=4$): 32 (Type 0) vs. 16 (Types 1, 2, 3, Pseudo-Real), achieving a 50% physical component savings.
 
 ---
 
