@@ -42,3 +42,7 @@ rubbish/
 *.toc
 *.vrb
 *.out
+
+# Notes & Working Documents
+analysis_coherent_vs_incoherent.md
+appunti_esposizione_orale.md

@@ -22,7 +22,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # Add src to python path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from photonic_mzi import (
     Type0MZIMesh,
@@ -47,7 +47,7 @@ def run_lo_drift_study(
     print("=" * 80)
 
     if output_dir is None:
-        output_dir = Path(__file__).resolve().parent.parent.parent / "report" / "Images"
+        output_dir = Path(__file__).resolve().parent.parent / "report" / "Images"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     rng = np.random.default_rng(seed)
@@ -275,7 +275,7 @@ def run_lo_drift_study(
     ax3.legend(loc="lower left", fontsize=8.5)
 
     plt.tight_layout()
-    plot_file = output_dir / "lo_drift_study.png"
+    plot_file = output_dir / "lo_drift_combined_errors.png"
     plt.savefig(plot_file, bbox_inches="tight")
     plt.close()
     print(f"\nSaved publication-quality figure to:\n  - {plot_file}")
