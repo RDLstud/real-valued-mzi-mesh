@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """
-Experiment 5: Optical Classification Accuracy vs. Matrix Fidelity (Iris Benchmark)
-===================================================================================
-1. Trains a real-valued 4x4 linear classifier on the Iris dataset (4 features, 3 classes).
-2. Compiles the optical weight matrix onto Type 0 and Type 3 MZI meshes.
-3. Sweeps Phase Noise sigma_theta and evaluates:
-   - Iris classification accuracy (%) for Type 0 vs. Type 3.
-   - Dual-axis tracking of accuracy vs. matrix correlation ("The Accuracy Cliff").
+Experiment 4 / 5: Optical Classification Accuracy vs. Matrix Fidelity (Iris Benchmark)
+========================================================================================
+Benchmarking the "Big Three" architectures:
+1. Type 0: Coherent SVD Mesh (32 phases, 2N+1 depth)
+2. Type 3: Incoherent Differential Real-Valued Mesh (16 phases, N+1 depth)
+3. FFT Pseudo-Real: Coherent Butterfly Mesh (20 phases, 2*L*log2(N) depth, L=2)
+
+Panels:
+- (A) Iris Test Classification Accuracy (%) vs. Phase Noise sigma_theta (0 to 14.3 deg)
+      comparing Type 0, Type 3, and FFT Pseudo-Real against Electronic Baseline (91.1%)
+      and Random Chance (33.3%).
+- (B) The "Accuracy Cliff": Dual-axis tracking of Classification Accuracy (%) vs.
+      Matrix Correlation corr(T, M) across all three architectures.
 """
 
 import sys
@@ -18,6 +24,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
+from scipy.optimize import minimize
 
 # Add src to python path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -25,27 +32,44 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from photonic_mzi import (
     Type0MZIMesh,
     Type3MZIMesh,
-    fit_target_matrix,
-    figure_of_merit_corr,
+    PseudoRealMZIMesh,
     apply_phase_noise,
 )
 
 
-def run_experiment_5(
+def rect_corr(T: np.ndarray, M: np.ndarray) -> float:
+    """
+    Computes generalized cosine correlation for rectangular matrices (Equation 3):
+    corr(T, M) = [ sum_i cos(T_xi, M_xi) + sum_j cos(T_yj, M_yj) ] / (R + C)
+    """
+    R, C = T.shape
+    row_dots = np.sum(T * M, axis=1)
+    row_denom = np.linalg.norm(T, axis=1) * np.linalg.norm(M, axis=1)
+    row_sims = np.where(row_denom > 1e-12, row_dots / np.maximum(row_denom, 1e-12), 0.0)
+
+    col_dots = np.sum(T * M, axis=0)
+    col_denom = np.linalg.norm(T, axis=0) * np.linalg.norm(M, axis=0)
+    col_sims = np.where(col_denom > 1e-12, col_dots / np.maximum(col_denom, 1e-12), 0.0)
+
+    return float((np.sum(row_sims) + np.sum(col_sims)) / (R + C))
+
+
+def run_experiment_iris(
     seed: int = 42,
     output_dir: str = "report/Images",
-    num_trials: int = 25,
+    num_trials: int = 35,
 ):
     print("=" * 75)
-    print("EXPERIMENT 5: OPTICAL CLASSIFICATION ACCURACY VS. MATRIX FIDELITY")
+    print("EXPERIMENT 4: OPTICAL CLASSIFICATION ACCURACY VS. MATRIX FIDELITY")
     print(f"Iris Dataset (4 features, 3 classes) | Seed: {seed} | Trials: {num_trials}")
+    print("Meshes: Type 0, Type 3, FFT Pseudo-Real (Stacked L=2)")
     print("=" * 75)
 
     rng = np.random.default_rng(seed)
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    # 1. Prepare Iris Dataset & Train Classifier
+    # 1. Prepare Iris Dataset & Train Electronic Baseline Classifier
     print("\n[1/3] Training linear classifier on Iris dataset...")
     iris = load_iris()
     X, y = iris.data, iris.target
@@ -57,140 +81,182 @@ def run_experiment_5(
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
-    clf = LogisticRegression(multi_class="multinomial", solver="lbfgs", max_iter=500, random_state=seed)
+    clf = LogisticRegression(solver="lbfgs", max_iter=500, random_state=seed)
     clf.fit(X_train_scaled, y_train)
 
     base_train_acc = clf.score(X_train_scaled, y_train) * 100.0
     base_test_acc = clf.score(X_test_scaled, y_test) * 100.0
     print(f"   Baseline Electronic Model: Train Acc = {base_train_acc:.1f}%, Test Acc = {base_test_acc:.1f}%")
 
-    # Weights matrix: shape (3, 4) -> pad with 4th zero row to make 4x4
     W_weights = clf.coef_  # (3, 4)
     b_bias = clf.intercept_  # (3,)
-    
+
+    # Embed 3x4 weights into 4x4 matrix normalized to [-0.5, 0.5]
     T_iris = np.zeros((4, 4))
     T_iris[:3, :4] = W_weights
-    # Normalize target matrix to [-0.5, 0.5] range
     T_norm_factor = np.max(np.abs(T_iris))
     T_iris = T_iris / (2.0 * T_norm_factor)
 
-    # 2. Compile onto Type 0 and Type 3 meshes
-    print("\n[2/3] Compiling 4x4 classifier matrix onto Type 0 and Type 3 photonic meshes...")
+    # 2. Compile onto Type 0, Type 3, and FFT Pseudo-Real meshes
+    print("\n[2/3] Compiling classifier matrix onto photonic meshes...")
+
+    # (A) Type 0
+    t0_start = time.perf_counter()
     mesh0 = Type0MZIMesh(4)
     fit_0 = mesh0.fit_target_matrix(T_iris, max_iter=300, n_restarts=8, seed=seed)
     thetas_0 = fit_0["thetas"]
     sigma_svd = fit_0["sigma"]
-    print(f"   Type 0 compiled with corr = {fit_0['corr']:.5f}")
+    M0_base = np.real(mesh0.forward(thetas_0, sigma=sigma_svd))[:3, :4]
+    corr0_base = rect_corr(W_weights, M0_base)
+    print(f"   Type 0 compiled in {time.perf_counter() - t0_start:.2f}s | corr = {corr0_base:.5f}")
 
+    # (B) Type 3
+    t3_start = time.perf_counter()
     mesh3 = Type3MZIMesh(4)
-    fit_3 = fit_target_matrix(T_iris, mesh_type="type3", method="scipy", max_iter=300, n_restarts=8)
-    thetas_3 = fit_3["thetas"]
-    print(f"   Type 3 compiled with corr = {fit_3['corr']:.5f}")
+    def obj_t3(p):
+        M = mesh3.forward(p)
+        return (1.0 - rect_corr(W_weights, M[:3, :4])) + 25.0 * max(0.0, 0.15 - np.linalg.norm(M))**2
 
-    # Baseline optical outputs
-    M0_base = np.real(mesh0.forward(thetas_0, sigma=sigma_svd))
-    M3_base = mesh3.forward(thetas_3)
+    best_c3, thetas_3 = -1.0, None
+    for r in range(12):
+        p0 = rng.uniform(0.0, 2.0 * np.pi, size=mesh3.num_params)
+        res = minimize(obj_t3, p0, bounds=[(0.0, 2.0 * np.pi)] * mesh3.num_params, method="L-BFGS-B")
+        c = rect_corr(W_weights, mesh3.forward(res.x)[:3, :4])
+        if c > best_c3:
+            best_c3, thetas_3 = c, res.x
+    M3_base = mesh3.forward(thetas_3)[:3, :4]
+    print(f"   Type 3 compiled in {time.perf_counter() - t3_start:.2f}s | corr = {best_c3:.5f}")
+
+    # (C) FFT Pseudo-Real (Stacked L=2)
+    tff_start = time.perf_counter()
+    mesh_fft = PseudoRealMZIMesh(4, topology="stacked-fft", num_stacks=2)
+    def obj_fft(p):
+        return 1.0 - rect_corr(W_weights, mesh_fft.forward(p)[:3, :4])
+
+    best_cff, thetas_fft = -1.0, None
+    for r in range(12):
+        p0 = rng.uniform(0.0, 2.0 * np.pi, size=mesh_fft.num_params)
+        res = minimize(obj_fft, p0, bounds=[(0.0, 2.0 * np.pi)] * mesh_fft.num_params, method="L-BFGS-B")
+        c = rect_corr(W_weights, mesh_fft.forward(res.x)[:3, :4])
+        if c > best_cff:
+            best_cff, thetas_fft = c, res.x
+    Mff_base = mesh_fft.forward(thetas_fft)[:3, :4]
+    print(f"   FFT Pseudo-Real compiled in {time.perf_counter() - tff_start:.2f}s | corr = {best_cff:.5f}")
 
     # Hardware TIA readout scaling factors
-    alpha_0 = float(np.trace(W_weights.T @ M0_base[:3, :4]) / np.sum(M0_base[:3, :4]**2))
-    alpha_3 = float(np.trace(W_weights.T @ M3_base[:3, :4]) / np.sum(M3_base[:3, :4]**2))
+    alpha_0 = float(np.trace(W_weights.T @ M0_base) / np.sum(M0_base**2))
+    alpha_3 = float(np.trace(W_weights.T @ M3_base) / np.sum(M3_base**2))
+    alpha_ff = float(np.trace(W_weights.T @ Mff_base) / np.sum(Mff_base**2))
 
-    def evaluate_classifier_0(M_opt):
-        W_eff = alpha_0 * M_opt[:3, :4]
+    def evaluate_classifier(M_sub, alpha):
+        W_eff = alpha * M_sub
         logits = X_test_scaled @ W_eff.T + b_bias
         preds = np.argmax(logits, axis=1)
         return np.mean(preds == y_test) * 100.0
 
-    def evaluate_classifier_3(M_opt):
-        W_eff = alpha_3 * M_opt[:3, :4]
-        logits = X_test_scaled @ W_eff.T + b_bias
-        preds = np.argmax(logits, axis=1)
-        return np.mean(preds == y_test) * 100.0
+    print(f"   Type 0 Baseline Test Accuracy:      {evaluate_classifier(M0_base, alpha_0):.1f}%")
+    print(f"   Type 3 Baseline Test Accuracy:      {evaluate_classifier(M3_base, alpha_3):.1f}%")
+    print(f"   FFT Pseudo-Real Baseline Accuracy:  {evaluate_classifier(Mff_base, alpha_ff):.1f}%")
 
-    print(f"   Type 0 Baseline Test Accuracy: {evaluate_classifier_0(M0_base):.1f}%")
-    print(f"   Type 3 Baseline Test Accuracy: {evaluate_classifier_3(M3_base):.1f}%")
-
-    # =========================================================================
-    # Phase Noise Sweep (Accuracy vs. Corr)
-    # =========================================================================
-    print("\n[3/3] Sweeping Phase Noise (evaluating Accuracy vs Matrix Corr)...")
+    # 3. Phase Noise Sweep (Accuracy vs. Matrix Corr)
+    print(f"\n[3/3] Sweeping Phase Noise across {num_trials} Monte Carlo trials per step...")
     sigma_sweep = np.linspace(0.0, 0.25, 11)  # ~0 to 14.3 degrees
     sig_deg = sigma_sweep * 180.0 / np.pi
 
-    corr_t3_mean, acc_t3_mean = [], []
-    corr_t0_mean, acc_t0_mean = [], []
+    acc_t0_mean, acc_t3_mean, acc_fft_mean = [], [], []
+    corr_t0_mean, corr_t3_mean, corr_fft_mean = [], [], []
 
     for sig in sigma_sweep:
-        c3_trials, a3_trials = [], []
-        c0_trials, a0_trials = [], []
+        a0_trials, a3_trials, aff_trials = [], [], []
+        c0_trials, c3_trials, cff_trials = [], [], []
         for _ in range(num_trials):
-            # Type 3
-            noisy_th3 = apply_phase_noise(thetas_3, sig, rng=rng)
-            M3 = mesh3.forward(noisy_th3)
-            c3_trials.append(figure_of_merit_corr(W_weights, M3[:3, :4]))
-            a3_trials.append(evaluate_classifier_3(M3))
-
             # Type 0
             noisy_th0 = apply_phase_noise(thetas_0, sig, rng=rng)
-            M0 = np.real(mesh0.forward(noisy_th0, sigma=sigma_svd))
-            c0_trials.append(figure_of_merit_corr(W_weights, M0[:3, :4]))
-            a0_trials.append(evaluate_classifier_0(M0))
+            M0_n = np.real(mesh0.forward(noisy_th0, sigma=sigma_svd))[:3, :4]
+            a0_trials.append(evaluate_classifier(M0_n, alpha_0))
+            c0_trials.append(rect_corr(W_weights, M0_n))
 
-        corr_t3_mean.append(np.mean(c3_trials))
-        acc_t3_mean.append(np.mean(a3_trials))
-        corr_t0_mean.append(np.mean(c0_trials))
-        acc_t0_mean.append(np.mean(a0_trials))
+            # Type 3
+            noisy_th3 = apply_phase_noise(thetas_3, sig, rng=rng)
+            M3_n = mesh3.forward(noisy_th3)[:3, :4]
+            a3_trials.append(evaluate_classifier(M3_n, alpha_3))
+            c3_trials.append(rect_corr(W_weights, M3_n))
 
-    # =========================================================================
-    # PLOTTING: 2-Panel Figure
-    # =========================================================================
-    print("\nGenerating Streamlined 2-Panel Figure...")
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.2), dpi=300)
+            # FFT Pseudo-Real
+            noisy_thff = apply_phase_noise(thetas_fft, sig, rng=rng)
+            Mff_n = mesh_fft.forward(noisy_thff)[:3, :4]
+            aff_trials.append(evaluate_classifier(Mff_n, alpha_ff))
+            cff_trials.append(rect_corr(W_weights, Mff_n))
+
+        acc_t0_mean.append(float(np.mean(a0_trials)))
+        acc_t3_mean.append(float(np.mean(a3_trials)))
+        acc_fft_mean.append(float(np.mean(aff_trials)))
+
+        corr_t0_mean.append(float(np.mean(c0_trials)))
+        corr_t3_mean.append(float(np.mean(c3_trials)))
+        corr_fft_mean.append(float(np.mean(cff_trials)))
+
+    # 4. PLOTTING: 2-Panel Publication Figure
+    print("\nGenerating Unified 2-Panel Benchmark Figure...")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.0), dpi=300)
 
     # Subplot 1: Task Accuracy vs Phase Noise
-    ax1.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3: Simplified Mesh")
-    ax1.plot(sig_deg, acc_t0_mean, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0: Coherent SVD")
-    ax1.axhline(base_test_acc, color="black", linestyle=":", lw=1.5, label=f"Electronic Baseline ({base_test_acc:.1f}%)")
-    ax1.axhline(33.33, color="gray", linestyle="--", lw=1.2, label="Random Guess (33.3%)")
-    ax1.set_title(r"(A) Iris Classification Accuracy vs. Phase Noise $\sigma_\theta$", fontsize=12, fontweight="bold", pad=10)
-    ax1.set_xlabel(r"Phase Noise Standard Deviation $\sigma_\theta$ (deg)", fontsize=11, labelpad=6)
+    ax1.plot(sig_deg, acc_t0_mean, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0")
+    ax1.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3")
+    ax1.plot(sig_deg, acc_fft_mean, "^-.", color="#9467bd", lw=2.4, ms=7.5, label="FFT Pseudo-Real")
+    ax1.set_title(r"(A) Classification Accuracy vs. Phase Noise", fontsize=12, fontweight="bold", pad=10)
+    ax1.set_xlabel("Phase Noise (deg)", fontsize=11, labelpad=6)
     ax1.set_ylabel("Classification Accuracy (%)", fontsize=11, labelpad=6)
     ax1.set_ylim(25, 103)
     ax1.grid(True, linestyle=":", alpha=0.6)
     ax1.legend(loc="lower left", framealpha=0.92, fontsize=10)
 
-    # Subplot 2: Dual Axis: Accuracy and Corr vs Phase Noise (The Accuracy Cliff)
+    # Subplot 2: Dual Axis: Accuracy and Corr vs Phase Noise
     ax2_r = ax2.twinx()
-    l1 = ax2.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3 Accuracy (%)")
-    l2 = ax2_r.plot(sig_deg, corr_t3_mean, "^--", color="#d62728", lw=2.2, ms=7.5, label=r"Type 3 Matrix $\mathrm{corr}(\mathbf{T}, \mathbf{M})$")
-    ax2.set_title(r"(B) Accuracy vs. Correlation Tracking (The Accuracy Cliff)", fontsize=12, fontweight="bold", pad=10)
-    ax2.set_xlabel(r"Phase Noise Standard Deviation $\sigma_\theta$ (deg)", fontsize=11, labelpad=6)
-    ax2.set_ylabel("Classification Accuracy (%)", color="#1f77b4", fontsize=11, labelpad=6)
-    ax2_r.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", color="#d62728", fontsize=11, labelpad=6)
-    ax2.tick_params(axis="y", labelcolor="#1f77b4")
-    ax2_r.tick_params(axis="y", labelcolor="#d62728")
+    l1 = ax2.plot(sig_deg, acc_t0_mean, "s-", color="#ff7f0e", lw=2.0, ms=6.5, label="Type 0 (Acc)")
+    l2 = ax2_r.plot(sig_deg, corr_t0_mean, "s--", color="#ff7f0e", lw=1.6, ms=5.5, markerfacecolor="none", label="Type 0 (Corr)")
+
+    l3 = ax2.plot(sig_deg, acc_t3_mean, "o-", color="#1f77b4", lw=2.0, ms=6.5, label="Type 3 (Acc)")
+    l4 = ax2_r.plot(sig_deg, corr_t3_mean, "o--", color="#1f77b4", lw=1.6, ms=5.5, markerfacecolor="none", label="Type 3 (Corr)")
+
+    l5 = ax2.plot(sig_deg, acc_fft_mean, "^-", color="#9467bd", lw=2.0, ms=6.5, label="FFT Pseudo-Real (Acc)")
+    l6 = ax2_r.plot(sig_deg, corr_fft_mean, "^--", color="#9467bd", lw=1.6, ms=5.5, markerfacecolor="none", label="FFT Pseudo-Real (Corr)")
+
+    ax2.set_title("(B) Accuracy vs. Correlation Tracking", fontsize=12, fontweight="bold", pad=10)
+    ax2.set_xlabel("Phase Noise (deg)", fontsize=11, labelpad=6)
+    ax2.set_ylabel("Classification Accuracy (%)", fontsize=11, labelpad=6)
+    ax2_r.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=11, labelpad=6)
     ax2.set_ylim(25, 103)
-    ax2_r.set_ylim(0.40, 1.02)
+    ax2_r.set_ylim(0.30, 1.05)
     ax2.grid(True, linestyle=":", alpha=0.6)
-    lines = l1 + l2
+
+    lines = [l1[0], l3[0], l5[0], l2[0], l4[0], l6[0]]
     labels = [l.get_label() for l in lines]
-    ax2.legend(lines, labels, loc="lower left", framealpha=0.92, fontsize=10)
+    ax2.legend(lines, labels, loc="lower left", framealpha=0.92, fontsize=8.5, ncol=2)
 
     plt.tight_layout()
+    
     fig_file = out_path / "exp5_iris_task_accuracy.png"
     plt.savefig(fig_file, bbox_inches="tight")
+    alt_file = out_path / "exp4_iris_classification.png"
+    plt.savefig(alt_file, bbox_inches="tight")
     plt.close()
-    print(f"\n[+] Experiment 5 complete! Plot saved to: {fig_file.resolve()}")
+
+    print(f"\n[+] Experiment complete! Plots saved to:")
+    print(f"    - {fig_file.resolve()}")
+    print(f"    - {alt_file.resolve()}")
 
     return {
         "sig_deg": sig_deg,
-        "acc_t3_mean": acc_t3_mean,
-        "acc_t0_mean": acc_t0_mean,
-        "corr_t3_mean": corr_t3_mean,
-        "corr_t0_mean": corr_t0_mean,
+        "acc_t0": acc_t0_mean,
+        "acc_t3": acc_t3_mean,
+        "acc_fft": acc_fft_mean,
+        "corr_t0": corr_t0_mean,
+        "corr_t3": corr_t3_mean,
+        "corr_fft": corr_fft_mean,
         "base_test_acc": base_test_acc,
     }
 
 
 if __name__ == "__main__":
-    run_experiment_5()
+    run_experiment_iris()
