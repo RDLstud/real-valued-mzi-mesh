@@ -92,13 +92,11 @@ Type 2 (Ref Arm) & Incoherent & Real & $2N + 1$ & 16 & 16 \\
 \section{Introduction}
 \label{sec:introduction}
 
-Optical computing, leveraging its fundamental advantages in terms of low energy consumption, passive speed-of-light propagation, and high throughput, offers a compelling paradigm to accelerate linear algebra operations. In modern deep learning and scientific computing, matrix-vector multiplication (MVM), $\mathbf{y} = \mathbf{M}\mathbf{x}$, constitutes the primary computational workload, dominating execution latency and energy expenditure. Conventional digital electronic hardware (such as CPUs, GPUs, and specialized accelerators) faces severe constraints related to memory bandwidth and communication latency, making the continuous transfer of matrix weights energetically expensive. Integrated Photonic Circuits (PICs) based on Mach-Zehnder Interferometer (MZI) meshes offer a promising alternative by executing linear transformations in the analog domain as light traverses passive waveguide channels, achieving low latency and high energy efficiency \cite{shen2017}.
+Optical computing is a promising approach for accelerating linear algebra operations, which constitute a major part of Deep Neural Network (DNN) workloads. In particular, Mach-Zehnder Interferometer (MZI) meshes can implement matrix-vector multiplications at high speed by exploiting the propagation of light through integrated photonic circuits \cite{shen2017}.
 
-Crucially, the vast majority of practical artificial intelligence workloads, including neural network layers and classifiers, operate strictly on \textbf{real-valued} data and weight matrices ($\mathbf{M} \in \mathbb{R}^{N \times N}$, $\mathbf{x} \in \mathbb{R}^N$). However, foundational universal optical architectures---such as the canonical Singular Value Decomposition (SVD) mesh proposed by Clements et al. \cite{clements2016} and demonstrated by Shen et al. \cite{shen2017}---were originally formulated to manipulate \textbf{complex-valued} optical fields ($\mathbb{C}^N$). Mapping real-valued mathematics onto complex optical fields introduces substantial physical redundancies: it necessitates doubling the number of thermo-optic phase shifters ($2N^2$ vs. $N^2$ degrees of freedom), increases the optical cascade depth to $2N+1$ (accumulating significant propagation and insertion loss), and requires a complex coherent detection apparatus comprising an optical reference path (Local Oscillator) and directional coupler mixers to reconstruct the output fields.
+While most DNNs operate on \textbf{real-valued} matrices and vectors, many optical matrix-multiplication architectures are designed for complex-valued optical fields, introducing unnecessary physical overhead. This work investigates MZI-based architectures specifically for real-valued matrix computing, comparing coherent and incoherent approaches.
 
-In this work, we conduct a systematic comparative benchmark between coherent and incoherent MZI mesh paradigms specifically targeted at real-valued matrix computing. Our central objective is to evaluate whether eliminating complex-field over-parameterization and avoiding coherent detection apparatus overheads translates into superior noise resilience, lower power consumption, and enhanced physical scalability under realistic operating conditions. To capture realistic circuit behavior, we examine how fabrication tolerances and dynamic fluctuations affect computing fidelity. Specifically, we investigate phase actuator deviations induced by thermal jitter alongside manufacturing variations in the directional coupler splitting ratios. We also evaluate the system vulnerability to carrier phase drift along the Local Oscillator path and determine the driver precision limits imposed by DAC quantization. Furthermore, we analyze how optical insertion loss and electrical heater power scale as the network dimension increases up to $N=32$. In a separate study, we assess the application-level impact of these imperfections by evaluating classification accuracy on the Fisher Iris benchmark dataset.
-
-To explore this design space, we systematically benchmark five representative MZI topologies across coherent and incoherent regimes (summarized in Table~\ref{table:architecture_comp}), investigating whether abandoning complex-field constraints yields superior physical scaling and noise tolerance under realistic operating conditions.
+We evaluate five representative MZI topologies in terms of computational fidelity, robustness to physical imperfections, optical loss, and power consumption, considering increasing matrix sizes up to $N=32$. The impact of these effects is also evaluated at the application level using the Fisher Iris classification dataset.
 
 %-----------------------------------------------------------------------------
 % SECTION 2: ARCHITECTURAL FORMULATIONS & DETECTION PHYSICS
@@ -106,84 +104,48 @@ To explore this design space, we systematically benchmark five representative MZ
 \section{Architectural Formulations \& Detection Physics}
 \label{sec:architectures}
 
-\subsection{Evolution of Incoherent MZI Meshes \& Type~3 Formulation}
-In coherent meshes, computational addition relies on wave interference, requiring temporal coherence ($\tau_c \approx 1/\Delta\nu$), identical optical frequencies, and state non-orthogonality to transform complex field vectors ($\mathbf{E}_{\mathrm{out}} = \mathbf{U}\mathbf{E}_{\mathrm{in}}$). Conversely, when channels carry mutually incoherent carriers with distinct frequencies ($\omega_j \neq \omega_k$), the fields are mutually orthogonal over the detection window:
+% \subsection{Evolution of Incoherent MZI Meshes \& Type~3 Formulation}
+\subsection{Incoherent MZI Meshes}
+
+Coherent MZI meshes perform computation through interference between optical fields, allowing general complex-valued matrix transformations. However, this requires phase coherence between channels and coherent detection, introducing additional hardware and sensitivity to phase fluctuations.
+
+Incoherent meshes instead use independent optical carriers, so interference between different channels vanishes and optical powers add directly. The MZI stages still exploit self-interference to control the power transmitted between ports, implementing a transformation of the form
 \begin{equation}
-\label{eq:incoherent_ortho}
-\langle E_j(t) E_k^*(t) \rangle = P_{\mathrm{in}, j} \delta_{jk}, \quad P_{\mathrm{total}} = \sum_{j=1}^N P_j
+P_{\mathrm{out},k} = \sum_j |U_{kj}|^2 P_{\mathrm{in},j}.
 \end{equation}
-Because cross-interference vanishes, relative phases are irrelevant and detected powers sum linearly.
+This removes the need for inter-channel phase control and coherent detection, but introduces a fundamental limitation: the resulting coefficients are non-negative, preventing direct computation of matrices with negative entries.
 
-Crucially, wave interference is not eliminated: within each individual $2 \times 2$ MZI, light undergoes deterministic single-carrier \textbf{self-interference} between its two internal arms to modulate power transmission. However, the mesh matrix is exploited differently: rather than transforming field amplitudes, it routes optical powers according to a \textbf{unistochastic matrix} $B_{kj} = |U_{kj}|^2 \in [0, 1]$:
+The architectures considered in the paper address this limitation with different approaches. Type~1 operates directly on optical powers and is therefore restricted to positive matrices, while Type~2 and Type~3 introduce differential detection to enable signed weights. In particular, Type~3 uses a single $(N+1)\times(N+1)$ mesh and a reference port, with balanced photodetection producing
 \begin{equation}
-\label{eq:unistochastic}
-P_{\mathrm{out}, k} = \sum_{j=1}^N |U_{kj}|^2 P_{\mathrm{in}, j}
+M_{ij}=|U_{ij}|^2-|U_{N+1,j}|^2 \in [-1,1].
 \end{equation}
-Linear operations are thus executed directly in optical intensity, eliminating inter-channel phase tracking and additional coherent detection apparatus.
+This significantly reduces the optical depth compared with conventional coherent architectures while retaining the ability to implement real-valued matrices.
 
-From this foundation, three incoherent topologies have evolved:
+The main architectural differences considered in this work are summarized in Table~\ref{table:architecture_comp}.
 
-\textbf{Type~1 (Direct):} An evolution of the classical SVD cascade operating in intensity, where eliminating phase-sensitive degrees of freedom halves the phase shifters (from $2N^2$ to $N^2$). However, because detected powers and unistochastic transfer coefficients are strictly non-negative ($|U_{ij}|^2 \ge 0$), Type~1 is fundamentally restricted to positive matrices ($M_{ij} \in \mathbb{R}_+$), encountering the \textbf{sign barrier}.
-
-\textbf{Type~2 (Reference Arm):} An evolution of Type~1 that introduces an auxiliary reference channel within the cascade to perform differential intensity subtraction, enabling signed matrix computing ($M_{ij} \in \mathbb{R}$) while retaining the deep optical depth ($D = 2N+1$).
-
-\textbf{Type~3 (Simplified Differential Mesh \cite{wu2023}):} Circumvents cascaded stages using a \textbf{single $(N+1) \times (N+1)$ unitary mesh} ($D = N+1$, $N^2$ phase shifters: 10 MZIs and 16 heaters for $N=4$, halving complexity vs. Type~0). Input signals modulate carrier powers ($P_{\mathrm{in}, j} = x_j^2$), while port $N+1$ acts as an unexcited reference ($P_{\mathrm{in}, N+1} = 0$). Balanced photodetectors (BPDs) subtract reference port $N+1$ from each computational port $i$:
-\begin{align}
-\label{eq:type3}
-I_{\mathrm{diff}, i} &\propto P_{\mathrm{out}, i} - P_{\mathrm{out}, N+1} \nonumber \\
-&= \sum_{j=1}^N \left( |U_{i, j}|^2 - |U_{N+1, j}|^2 \right) P_{\mathrm{in}, j}
-\end{align}
-synthesizing continuous bipolar weights $M_{ij} = |U_{i, j}|^2 - |U_{N+1, j}|^2 \in [-1, 1]$.
 
 \subsection{Coherent Meshes \& Homodyne Detection}
-Coherent computing encodes data onto field amplitudes $E_{\mathrm{in}, j} \propto x_j$. As our baseline, canonical Type~0 \cite{clements2016,shen2017} implements SVD, $M = U \Sigma V^\dagger$, cascading three MZI stages ($U$, attenuators $\Sigma$, $V^\dagger$) with depth $D = 2N+1$ and $2N^2$ phase shifters.
 
-\textbf{Pseudo-Real Architecture} \cite{tian2022}: Rather than cascading three stages, pseudo-real computing embeds the target real matrix into a single designed unitary matrix $U_D = M + iM'$ with $M = \operatorname{Re}(U_D)$. Using SVD $M = U\Sigma V^\dagger$ and $M' = U\Sigma' V^\dagger$, the unitarity condition requires:
-\begin{align}
-\label{eq:pseudoreal}
-U_D U_D^\dagger &= (M + iM')(M + iM')^\dagger \nonumber \\
-&= U(\Sigma + i\Sigma')V^\dagger V(\Sigma + i\Sigma')^\dagger U^\dagger = I
-\end{align}
-which directly implies $\Sigma^2 + \Sigma'^2 = I$, yielding:
-\begin{equation}
-\label{eq:sigma_sol}
-\Sigma' = \sqrt{I - \Sigma^2}\,S, \quad S = \operatorname{diag}(\pm 1, \dots, \pm 1)
-\end{equation}
-The $N$ independent binary signs in $S$ yield at least $2^N$ candidate unitary matrices satisfying $\operatorname{Re}(U_D) = M$. Hence, rather than three cascaded MZI meshes for $U$, $\Sigma$, and $V$, a single unitary mesh is sufficient, achieving minimal optical depth ($< 1/2$ of SVD). We benchmark two topologies:
-\begin{enumerate}[label=\alph*),leftmargin=*,nosep]
-\item GridUnitary: Clements rectangular mesh ($D = N$, $N^2$ phase shifters).
-\item FFTUnitary: butterfly network with dyadic strides ($D = \log_2 N$, $(N/2)\log_2 N$ MZIs).
-\end{enumerate}
+The conventional coherent approach encodes inputs in the optical field amplitudes and implements a matrix through an SVD decomposition, requiring three cascaded MZI meshes and an optical depth of $D=2N+1$ \cite{clements2016,shen2017}.
 
-\vspace{0.15cm}
-Homodyne Detection \& Reference Path Sensitivity: To retrieve the real-valued product, the laser source $I_{\mathrm{in}}$ is split into two paths \cite{tian2022}: a fraction $\mu I_{\mathrm{in}}$ excites the amplitude-encoded inputs $E_{\mathrm{in}} \propto x$, while $(1-\mu)I_{\mathrm{in}}$ feeds an unmodulated reference (Local Oscillator) $E_{\mathrm{ref}}$ routed to the outputs. At each port, output field $E_{\mathrm{out}} = \sum_j (U_D)_{ij} x_j$ interferes with $E_{\mathrm{ref}}$ in a 50:50 coupler, producing complementary homodyne intensities:
+The \textit{pseudo-real} architecture proposed in \cite{tian2022} instead embeds a real matrix $M$ as the real part of a unitary matrix,
 \begin{equation}
-\label{eq:homodyne_pm}
-I_\pm = |E_{\mathrm{ref}}|^2 + |E_{\mathrm{out}}|^2 \pm |E_{\mathrm{ref}}||E_{\mathrm{out}}| \cos(\phi_{\mathrm{out}} - \phi_{\mathrm{ref}})
+U_D = M + iM',
 \end{equation}
-Balanced photodetection (BPD) subtracts $I_-$ from $I_+$, canceling common-mode intensities:
-\begin{align}
-\label{eq:homodyne}
-I &= I_+ - I_- = 2 |E_{\mathrm{ref}}||E_{\mathrm{out}}| \cos(\phi_{\mathrm{out}} - \phi_{\mathrm{ref}}) \nonumber \\
-&= 2 |E_{\mathrm{ref}}| \operatorname{Re}(E_{\mathrm{out}})
-\end{align}
-where setting reference phase $\phi_{\mathrm{ref}} = 0$ recovers $I \propto 2\sqrt{\mu(1-\mu)}I_{\mathrm{in}}(Mx)$, intrinsically supporting signed real matrix computing ($M_{ij} \in \mathbb{R}$). However, reference path phase drift ($\Delta\phi_{\mathrm{LO}} = \phi_{\mathrm{ref}} - \phi_{\mathrm{in}}$) causes severe cosine signal decay ($\cos\Delta\phi_{\mathrm{LO}} \to 0$ at $90^\circ$), strictly demanding active optical phase locking.
+allowing the computation to be implemented using a single unitary MZI mesh. This substantially reduces the optical depth and hardware complexity compared with the conventional SVD approach. We consider both a rectangular Clements mesh (GridUnitary) and a butterfly-based FFT mesh (FFTUnitary).
+
+Since the real-valued result corresponds to the real part of the optical field, coherent homodyne detection is required. A reference Local Oscillator is interfered with the output and balanced detection extracts $\operatorname{Re}(E_{\mathrm{out}})$. This enables signed real-valued matrix computation, but makes the system sensitive to phase fluctuations in the reference path: a phase error $\Delta\phi_{\mathrm{LO}}$ scales the recovered signal by $\cos(\Delta\phi_{\mathrm{LO}})$ and can therefore severely degrade the computation.
+
 
 \subsection{Matrix Optimization, Compilation \& Regularization}
-\label{subsec:optimization}
-Compiling target matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ onto phase shifters $\bm{\theta} \in [0, 2\pi)^K$ requires maximizing the Pearson row/column cosine correlation fidelity defined by Wu et al. \cite{wu2023}:
-\begin{equation}
-\label{eq:corr}
-\mathcal{F}(\bm{\theta}) = \frac{1}{2N} \sum_{k=1}^N \left( \frac{\mathbf{T}_{k, :} \cdot \mathbf{M}_{k, :}}{\|\mathbf{T}_{k, :}\| \|\mathbf{M}_{k, :}\|} + \frac{\mathbf{T}_{:, k} \cdot \mathbf{M}_{:, k}}{\|\mathbf{T}_{:, k}\| \|\mathbf{M}_{:, k}\|} \right)
-\end{equation}
-Optimization is performed via bounded L-BFGS-B initialized with Latin Hypercube Sampling (LHS) across the multi-dimensional phase space $[0, 2\pi)^K$ to escape poor local minima.
 
-\textbf{Physical Non-Vanishing Norm Regularization:} Because cosine correlation metric (\ref{eq:corr}) is strictly scale-invariant, unconstrained numerical solvers can converge toward trivial, extinguished optical states where output powers nearly cancel ($P_{\mathrm{out}, i} \approx P_{\mathrm{out}, N+1}$, $\|\mathbf{M}\|_F \to 0$). While mathematically achieving high correlation in noise-free simulations, such states are physically non-viable because the differential optical power is drowned out by photodetector dark current and noise. To guarantee robust optical contrast and high SNR, we enforce a soft regularization constraint:
+To implement a target real-valued matrix $\mathbf{T}$, the phase shifters of each MZI mesh are optimized to maximize the correlation between the target matrix and the matrix implemented by the photonic circuit. We use the row- and column-wise cosine correlation fidelity proposed in \cite{wu2023} as the optimization objective and the optimization is performed via bounded L-BFGS-B.
+
+The phase configuration is obtained through bounded numerical optimization with multiple initializations to reduce the risk of local minima. For incoherent Type~3 meshes, we additionally impose a non-vanishing output-norm constraint,
 \begin{equation}
-\label{eq:regularization}
-\|\mathbf{M}\|_F \ge 0.15
+|\mathbf{M}|_F \geq 0.15,
 \end{equation}
-preserving robust, noise-tolerant compilation ($\overline{\mathcal{F}} > 0.998$) with high optical transmission.
+since the correlation metric is scale-invariant and can otherwise favor solutions with nearly zero differential optical power. This regularization ensures sufficient optical contrast and therefore better robustness to detector noise and other physical imperfections.
 
 %-----------------------------------------------------------------------------
 % SECTION 3: HARDWARE BENCHMARKS & IMPERFECTIONS
