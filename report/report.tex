@@ -101,15 +101,16 @@ We evaluate five representative MZI topologies in terms of computational fidelit
 %-----------------------------------------------------------------------------
 % SECTION 2: ARCHITECTURAL FORMULATIONS & DETECTION PHYSICS
 %-----------------------------------------------------------------------------
-\section{Architectural Formulations \& Detection Physics}
+% \section{Architectural Formulations \& Detection Physics}
+\section{Architectural Formulations}
 \label{sec:architectures}
 
 % \subsection{Evolution of Incoherent MZI Meshes \& Type~3 Formulation}
 \subsection{Incoherent MZI Meshes}
 
-Coherent MZI meshes perform computation through interference between optical fields, allowing general complex-valued matrix transformations. However, this requires phase coherence between channels and coherent detection, introducing additional hardware and sensitivity to phase fluctuations.
+\textbf{Coherent} MZI meshes perform computation through interference between optical fields, allowing general complex-valued matrix transformations. However, this requires phase coherence between channels and coherent detection, introducing additional hardware and sensitivity to phase fluctuations.
 
-Incoherent meshes instead use independent optical carriers, so interference between different channels vanishes and optical powers add directly. The MZI stages still exploit self-interference to control the power transmitted between ports, implementing a transformation of the form
+\textbf{Incoherent} meshes instead use independent optical carriers, so interference between different channels vanishes and optical powers add directly. The MZI stages still exploit self-interference to control the power transmitted between ports, implementing a transformation of the form
 \begin{equation}
 P_{\mathrm{out},k} = \sum_j |U_{kj}|^2 P_{\mathrm{in},j}.
 \end{equation}
@@ -139,7 +140,7 @@ Since the real-valued result corresponds to the real part of the optical field, 
 
 \subsection{Matrix Optimization, Compilation \& Regularization}
 
-To implement a target real-valued matrix $\mathbf{T}$, the phase shifters of each MZI mesh are optimized to maximize the correlation between the target matrix and the matrix implemented by the photonic circuit. We use the row- and column-wise cosine correlation fidelity proposed in \cite{wu2023} as the optimization objective and the optimization is performed via bounded L-BFGS-B.
+To implement a target real-valued matrix $\mathbf{T}$, the phase shifters of each MZI mesh are optimized to maximize the correlation between the target matrix and the matrix implemented by the photonic circuit. We use the row- and column-wise cosine correlation fidelity proposed in \cite{wu2023} as the optimization objective, and the optimization is performed via bounded L-BFGS-B.
 
 The phase configuration is obtained through bounded numerical optimization with multiple initializations to reduce the risk of local minima. For incoherent Type~3 meshes, we additionally impose a non-vanishing output-norm constraint,
 \begin{equation}
