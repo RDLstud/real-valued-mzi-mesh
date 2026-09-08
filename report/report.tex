@@ -39,6 +39,7 @@
 \usepackage{thmtools}
 \usepackage{fancyhdr}
 \usepackage{stfloats}
+\usepackage{float}
 
 % Custom commands
 \newcommand{\Tr}{\operatorname{Tr}}
@@ -58,34 +59,6 @@
 
 \input{Configuration_files/title_page}
 
-% Table 1 queued to appear at the top of Page 2
-\begin{table*}[t]
-\vspace{-0.20cm}
-\caption{Comparative evaluation of photonic MZI topologies for real-valued matrix computing ($N=4$ baseline).}
-\label{table:architecture_comp}
-\centering
-\scriptsize
-\setlength{\tabcolsep}{12pt}
-\renewcommand{\arraystretch}{0.95}
-\resizebox{0.88\textwidth}{!}{%
-\begin{tabular}{|lccccc|}
-\hline
-\rowcolor{bluePoli!25}
-\textbf{Architecture} & \textbf{Regime} & \textbf{Domain} & \textbf{Depth ($D$)} & \textbf{MZIs ($N=4$)} & \textbf{Heaters ($N=4$)} \Tstrut\Bstrut \\
-\hline \hline
-Type 0 (SVD) \cite{clements2016,shen2017} & Coherent & Complex & $2N + 1$ & 16 & 32 \Tstrut \\
-GridUnitary \cite{tian2022} & Coherent & Real & $N$ & 6 & 16 \\
-FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & \textbf{4} & \textbf{8} \\
-Type 1 (Direct) & Incoherent & Non-negative & $2N + 1$ & 16 & 16 \\
-Type 2 (Ref Arm) & Incoherent & Real & $2N + 1$ & 16 & 16 \\
-\rowcolor{bluePoli!10}
-\textbf{Type 3 (Differential)} \cite{wu2023} & \textbf{Incoherent} & \textbf{Real} & $\bm{N + 1}$ & \textbf{10} & \textbf{16} \Bstrut \\
-\hline
-\end{tabular}%
-}
-\vspace{-0.25cm}
-\end{table*}
-
 %-----------------------------------------------------------------------------
 % SECTION 1: INTRODUCTION & MOTIVATION
 %-----------------------------------------------------------------------------
@@ -104,6 +77,34 @@ We evaluate five representative MZI topologies in terms of computational fidelit
 % \section{Architectural Formulations \& Detection Physics}
 \section{Architectural Formulations}
 \label{sec:architectures}
+
+% Table 1 queued to appear at the top of Page 2
+\begin{table*}[b]
+% \vspace{-0.20cm}
+\caption{Comparative evaluation of photonic MZI topologies for real-valued matrix computing ($N=4$).}
+\label{table:architecture_comp}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{12pt}
+\renewcommand{\arraystretch}{0.95}
+\resizebox{0.88\textwidth}{!}{%
+\begin{tabular}{|lcccc|}
+\hline
+\rowcolor{bluePoli!25}
+\textbf{Architecture} & \textbf{Regime} & \textbf{Domain} & \textbf{Depth ($D$)} & \textbf{\# Phase Shifters} \Tstrut\Bstrut \\
+\hline \hline
+Type 0 (SVD) \cite{clements2016,shen2017} & Coherent & Complex & $2N + 1$ & $2N^2$ \Tstrut \\
+GridUnitary \cite{tian2022} & Coherent & Real & $N$ & $N(N-1)$ \\
+FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & $N\,\log_2N$ \\
+Type 1 & Incoherent & Non-negative & $2N + 1$ & $N^2$ \\
+Type 2 & Incoherent & Real & $2N + 1$ & $N^2$ \\
+\rowcolor{bluePoli!10}
+\textbf{Type 3} \cite{wu2023} & \textbf{Incoherent} & \textbf{Real} & $\bm{N + 1}$ & $\bm{N^2}$ \Bstrut \\
+\hline
+\end{tabular}%
+}
+\vspace{-0.1cm}
+\end{table*}
 
 % \subsection{Evolution of Incoherent MZI Meshes \& Type~3 Formulation}
 \subsection{Incoherent MZI Meshes}
@@ -137,6 +138,19 @@ allowing the computation to be implemented using a single unitary MZI mesh. This
 
 Since the real-valued result corresponds to the real part of the optical field, coherent homodyne detection is required. A reference Local Oscillator is interfered with the output and balanced detection extracts $\operatorname{Re}(E_{\mathrm{out}})$. This enables signed real-valued matrix computation, but makes the system sensitive to phase fluctuations in the reference path: a phase error $\Delta\phi_{\mathrm{LO}}$ scales the recovered signal by $\cos(\Delta\phi_{\mathrm{LO}})$ and can therefore severely degrade the computation.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{exp1_tolerance_all_meshes.png}
+\caption{Matrix fidelity under thermal phase jitter and directional coupler imbalance for the signed MZI architectures.}
+\label{fig:tolerance}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{lo_drift_combined_errors.png}
+\caption{Matrix fidelity under deterministic and stochastic Local Oscillator phase variations.}
+\label{fig:lo_drift}
+\end{figure*}
 
 \subsection{Matrix Optimization, Compilation \& Regularization}
 
@@ -152,19 +166,75 @@ since the correlation metric is scale-invariant and can otherwise favor solution
 % SECTION 3: HARDWARE BENCHMARKS & IMPERFECTIONS
 %-----------------------------------------------------------------------------
 \section{Hardware Benchmarks \& Imperfections}
-\label{sec:results}
 
-We subjected all meshes to numerical stress tests reflecting physical foundry and operating imperfections.
+We evaluate the proposed architectures through numerical experiments modelling phase noise, fabrication imperfections, DAC quantization, optical loss, and application-level performance. After an initial comparison of all architectures, subsequent experiments focus on Type~0 (coherent SVD), Type~3 (incoherent differential), and FFTUnitary (pseudo-real butterfly), representing the main coherent, incoherent, and compact architectures.
 
-\textbf{Local Oscillator Phase Drift:} Under realistic background defects ($\epsilon = 0.05$ coupler error, $\sigma_\theta = 2.0^\circ$ thermal jitter), sweeping LO drift $\Delta\phi_{\mathrm{LO}} \in [0^\circ, 180^\circ]$ causes cosine collapse in Type~0 and GridUnitary: fidelity plunges from $0.952$ to $0.015$ at $90^\circ$ and inverts at $180^\circ$. A drift of merely $10^\circ$ degrades Type~0 below Type~3 ($0.884$). In contrast, Type~3 exhibits \textbf{100\% structural immunity} ($\Delta\mathcal{F} = 0$), eliminating optical phase-locked loops entirely.
+\subsection{Phase Jitter \& Coupler Imbalance}
 
-\textbf{Thermal Phase Jitter \& Coupler Imbalance:} Thermal phase noise $\theta_k \sim \mathcal{N}(\theta_k, \sigma_\theta^2)$ shows graceful degradation, with Type~0 and Type~3 sustaining $\mathcal{F} \ge 0.90$ up to $\sigma_\theta \approx 4.0^\circ$. For directional coupler power-splitting errors $\epsilon \in [0.00, 0.20]$ ($50\% \pm \epsilon$), Type~0 demonstrates higher open-loop tolerance due to parameter redundancy across its cascaded stages, whereas Type~3 exhibits higher sensitivity to coupler splitting deviations, degrading toward $\mathcal{F} \approx 0.50$ at $\epsilon = 0.20$.
+We model thermal phase noise as a Gaussian perturbation
+\begin{equation}
+\delta\theta \sim \mathcal{N}(0,\sigma_\theta^2)
+\end{equation}
+and fabrication errors as deviations of the directional coupler splitting ratio from its nominal $50:50$ value. All signed architectures are tested using randomly generated real-valued target matrices ($N=4$).
 
-\textbf{DAC Quantization Limits:} Discretizing phase angles with $B$-bit DACs ($\Delta\theta = 2\pi / 2^B$) shows severe distortion for $B < 6$ bits ($\mathcal{F} < 0.90$), while $B = 8$ bits ($\Delta\theta \approx 1.4^\circ$) reaches $\mathcal{F} = 0.994$, saturating floating-point limits. Because thermal jitter satisfies $\sigma_\theta \ge 2.0^\circ$, 8-bit quantization is completely masked by thermal fluctuations, rendering 12-bit or 16-bit drivers unnecessary.
 
-\textbf{Dimensional Scaling, Insertion Loss \& Power:} With facet loss $L_{\mathrm{cpl}} = 1.5$~dB and MZI loss $L_{\mathrm{MZI}} = 0.26$~dB ($\text{Loss} = 2 L_{\mathrm{cpl}} + D \cdot L_{\mathrm{MZI}}$), Type~0 ($D = 2N+1$) reaches $19.9$~dB loss at $N=32$ ($-20$~dBm receiver limit for $0$~dBm input), whereas Type~3 ($D = N+1$) incurs only $11.6$~dB, yielding an \textbf{$8.3$~dB advantage ($6.8\times$ higher power)}. Cascade phase variance scales as $\sim 2N\sigma_\theta^2$ in Type~0 vs $\sim (N+1)\sigma_\theta^2$ in Type~3; at $N=8$ ($\sigma_\theta = 6^\circ$), Type~3 reduces error by $36\%$. Heater power for $N=4$ drops from $643.8$~mW in Type~0 to $327.2$~mW in Type~3 (\textbf{$50.8\%$ power savings}).
+% The results show that the architectures have significantly different sensitivity to the two error sources. In particular, the over-parameterized Type~0 architecture is more tolerant to coupler imbalance, while the shallower architectures reduce the accumulation of phase errors.
 
-\textbf{Machine Learning Inference (Accuracy Cliff):} Mapping weights for the Fisher Iris task ($91.1\%$ baseline) shows classification remains $>85\%$ down to $\operatorname{corr} \approx 0.80$. Beyond $\sigma_\theta \approx 5.0^\circ$, an ``Accuracy Cliff'' occurs where accuracy drops to chance level ($33.3\%$). This validates that optical networks tolerate moderate noise, with Type~3 matching the algorithmic robustness of coherent meshes while halving hardware complexity.
+\subsection{Local Oscillator Drift}
+
+We evaluate the sensitivity of coherent architectures to deterministic and stochastic Local Oscillator (LO) phase variations, while keeping background fabrication and phase errors fixed at $\epsilon=0.05$ and $\sigma_\theta=2^\circ$.
+
+
+Coherent architectures are strongly affected by LO phase drift, whereas the incoherent Type~2 and Type~3 architectures are insensitive to it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\columnwidth]{exp2_dac_quantization.png}
+\caption{Matrix fidelity as a function of DAC resolution for $N=4$.}
+\label{fig:dac}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{exp5_iris_task_accuracy.png}
+\caption{Fisher Iris classification accuracy and matrix fidelity under increasing thermal phase noise.}
+\label{fig:iris}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{exp3_scalability_analysis.png}
+\caption{Optical loss and matrix fidelity as a function of matrix dimension.}
+\label{fig:scalability}
+\end{figure*}
+
+\subsection{DAC Quantization}
+
+We investigate the effect of finite DAC resolution by quantizing the phase-shifter settings to $B$ bits,
+\begin{equation}
+\Delta\theta = \frac{2\pi}{2^B},
+\end{equation}
+and measuring the resulting matrix fidelity for the three representative architectures.
+
+The results indicate that approximately 8-bit phase control is sufficient, with higher resolutions providing little additional benefit.
+
+\subsection{Dimensional Scaling}
+
+We study the scalability of Type~0, Type~3, and FFTUnitary for matrix dimensions $N\in[2,32]$. Optical insertion loss is estimated as
+\begin{equation}
+\mathrm{Loss}=2L_{\mathrm{cpl}}+D(N)L_{\mathrm{MZI}},
+\end{equation}
+using $L_{\mathrm{cpl}}=1.5$~dB and $L_{\mathrm{MZI}}=0.26$~dB. Matrix fidelity is also evaluated under $\sigma_\theta=3^\circ$ phase jitter.
+
+The reduced depth of Type~3 and especially FFTUnitary results in lower optical loss and improved scaling compared with the deeper Type~0 architecture.
+
+\subsection{Fisher Iris Benchmark}
+
+Finally, we evaluate the application-level impact of the hardware imperfections using a 3-class linear classifier on the Fisher Iris dataset. The $3\times4$ weight matrix is embedded into a $4\times4$ photonic mesh.
+%, and a fixed TIA gain is calibrated under noise-free conditions before testing under increasing phase noise.
+
+
+The results show that classification accuracy remains robust to moderate hardware noise despite a substantially larger degradation in matrix fidelity, demonstrating that application-level performance can be considerably less sensitive to analog errors than the underlying matrix computation.
 
 %-----------------------------------------------------------------------------
 % SECTION 4: CONCLUSIONS

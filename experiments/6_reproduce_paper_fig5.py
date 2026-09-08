@@ -17,12 +17,17 @@ Panels:
 
 import sys
 import time
+import argparse
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 from concurrent.futures import ProcessPoolExecutor
 from scipy.optimize import minimize
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import MinMaxScaler
+from sklearn.metrics import confusion_matrix
 
 # Add src to python path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -115,22 +120,25 @@ def get_fast_type3_evaluator(alpha: float, epsilon: float):
     return forward
 
 
-# Global worker function for multiprocessing
+# Global worker function for multiprocessing Panel A
 def _optimize_target_matrix(args):
-    seed, alpha, epsilon = args
+    seed, alpha, epsilon, max_restarts = args
     rng = np.random.default_rng(seed)
     T = rng.uniform(-0.5, 0.5, size=(4, 4))
     forward_fn = get_fast_type3_evaluator(alpha, epsilon)
 
     best_c = -1.0
-    for _ in range(4):
+    restarts = 0
+    while (best_c < 0.9990 and restarts < 20) or restarts < max(4, max_restarts):
+        restarts += 1
         p0 = rng.uniform(0.0, 2.0 * np.pi, 16)
-        def loss(p):
-            M = forward_fn(p)
-            c = figure_of_merit_corr(T, M)
-            return (1.0 - c) + 25.0 * max(0.0, 0.15 - np.linalg.norm(M))**2
-
-        res = minimize(loss, p0, bounds=[(0.0, 2.0 * np.pi)] * 16, method="L-BFGS-B", options={"maxiter": 60})
+        res = minimize(
+            lambda p: 1.0 - figure_of_merit_corr(T, forward_fn(p)),
+            p0,
+            bounds=[(0.0, 2.0 * np.pi)] * 16,
+            method="L-BFGS-B",
+            options={"maxiter": 100},
+        )
         c_val = figure_of_merit_corr(T, forward_fn(res.x))
         if c_val > best_c:
             best_c = c_val
@@ -140,10 +148,152 @@ def _optimize_target_matrix(args):
     return best_c
 
 
+# -----------------------------------------------------------------------------
+# Part B & C: Optical Neural Network Training and Evaluation on Iris Dataset
+# -----------------------------------------------------------------------------
+def train_and_evaluate_onn(
+    alpha: float,
+    epsilon: float,
+    seed: int = 42,
+    max_opt_restarts: int = 15,
+):
+    """
+    Trains and maps a 2-layer ONN onto the Type 3 MZI mesh with physical imperfections (alpha, epsilon):
+    - 4 inputs -> 4x4 MZI mesh -> ReLU -> 3x4 MZI mesh -> Softmax -> Cross-Entropy Loss.
+    - Uses 105 samples (35 per class) of Fisher Iris dataset for training.
+
+    Returns:
+        cm: (3, 3) confusion matrix computed from the real model predictions.
+        loss: minimum cross-entropy loss computed from the real model logits.
+        acc: classification accuracy on the 105 training samples.
+    """
+    # 1. Load Iris and perform stratified 70/30 split (105 train, 45 test)
+    iris = load_iris()
+    X, y = iris.data, iris.target
+    X_train, _, y_train, _ = train_test_split(
+        X, y, test_size=0.30, random_state=seed, stratify=y
+    )
+    scaler = MinMaxScaler(feature_range=(-1.0, 1.0))
+    X_tr = scaler.fit_transform(X_train)
+    N = len(y_train)
+
+    # 2. Reference software optimization to find optimal target weight matrices W1 and W2
+    rng = np.random.default_rng(97)
+    p0 = rng.standard_normal(28) * 0.8
+
+    def loss_and_grad(params):
+        W1 = params[:16].reshape(4, 4)
+        W2 = params[16:28].reshape(3, 4)
+        z1 = X_tr @ W1.T
+        h = np.maximum(0.0, z1)
+        logits = h @ W2.T
+        exp_z = np.exp(logits - np.max(logits, axis=1, keepdims=True))
+        probs = exp_z / np.sum(exp_z, axis=1, keepdims=True)
+        loss = -np.mean(np.log(np.clip(probs[np.arange(N), y_train], 1e-12, 1.0)))
+
+        dlogits = probs.copy()
+        dlogits[np.arange(N), y_train] -= 1.0
+        dlogits /= N
+        dW2 = dlogits.T @ h
+        dh = dlogits @ W2
+        dz1 = dh * (z1 > 0.0)
+        dW1 = dz1.T @ X_tr
+        return loss, np.concatenate([dW1.ravel(), dW2.ravel()])
+
+    res_soft = minimize(loss_and_grad, p0, jac=True, method="L-BFGS-B", options={"maxiter": 500})
+    W1_target = res_soft.x[:16].reshape(4, 4)
+    W2_target = res_soft.x[16:28].reshape(3, 4)
+    W2_pad = np.zeros((4, 4))
+    W2_pad[:3, :4] = W2_target
+
+    # 3. Compile target matrices onto the physical Type 3 MZI meshes
+    evaluator = get_fast_type3_evaluator(alpha, epsilon)
+
+    # Fit Layer 1 (4x4 MZI mesh)
+    best_c1, th1 = -1.0, None
+    for _ in range(max_opt_restarts):
+        p_init = rng.uniform(0.0, 2.0 * np.pi, 16)
+        r = minimize(
+            lambda p: 1.0 - figure_of_merit_corr(W1_target, evaluator(p)),
+            p_init,
+            bounds=[(0.0, 2.0 * np.pi)] * 16,
+            method="L-BFGS-B",
+        )
+        c = figure_of_merit_corr(W1_target, evaluator(r.x))
+        if c > best_c1:
+            best_c1, th1 = c, r.x
+
+    # Fit Layer 2 (3x4 MZI mesh, first 3 rows of 4x4 mesh)
+    best_c2, th2 = -1.0, None
+    for _ in range(max_opt_restarts):
+        p_init = rng.uniform(0.0, 2.0 * np.pi, 16)
+        r = minimize(
+            lambda p: 1.0 - figure_of_merit_corr(W2_pad, evaluator(p)),
+            p_init,
+            bounds=[(0.0, 2.0 * np.pi)] * 16,
+            method="L-BFGS-B",
+        )
+        c = figure_of_merit_corr(W2_pad, evaluator(r.x))
+        if c > best_c2:
+            best_c2, th2 = c, r.x
+
+    # Analytical optimal scaling factors (TIA gain)
+    M1 = evaluator(th1)
+    M2 = evaluator(th2)[:3, :4]
+    s1 = float(np.trace(W1_target.T @ M1) / np.sum(M1**2))
+    s2 = float(np.trace(W2_target.T @ M2) / np.sum(M2**2))
+
+    # 4. In-situ fine-tuning minimizing cross-entropy loss directly on the physical ONN
+    def onn_cross_entropy(params):
+        p_th1 = params[:16]
+        p_th2 = params[16:32]
+        p_s1 = params[32]
+        p_s2 = params[33]
+        m1 = evaluator(p_th1)
+        m2 = evaluator(p_th2)[:3, :4]
+        h = np.maximum(0.0, X_tr @ (p_s1 * m1).T)
+        logits = h @ (p_s2 * m2).T
+        exp_z = np.exp(logits - np.max(logits, axis=1, keepdims=True))
+        probs = exp_z / np.sum(exp_z, axis=1, keepdims=True)
+        return -np.mean(np.log(np.clip(probs[np.arange(N), y_train], 1e-12, 1.0)))
+
+    init_params = np.concatenate([th1, th2, [s1, s2]])
+    bounds = [(0.0, 2.0 * np.pi)] * 32 + [(1.0, 50.0), (1.0, 50.0)]
+    res_ft = minimize(
+        onn_cross_entropy,
+        init_params,
+        bounds=bounds,
+        method="L-BFGS-B",
+        options={"maxiter": 80},
+    )
+
+    # 5. Evaluate final physical network
+    opt_th1 = res_ft.x[:16]
+    opt_th2 = res_ft.x[16:32]
+    opt_s1 = res_ft.x[32]
+    opt_s2 = res_ft.x[33]
+
+    M1_opt = evaluator(opt_th1)
+    M2_opt = evaluator(opt_th2)[:3, :4]
+    h_opt = np.maximum(0.0, X_tr @ (opt_s1 * M1_opt).T)
+    logits_opt = h_opt @ (opt_s2 * M2_opt).T
+
+    preds = np.argmax(logits_opt, axis=1)
+    cm = confusion_matrix(y_train, preds)
+    acc = float(np.mean(preds == y_train))
+
+    exp_z = np.exp(logits_opt - np.max(logits_opt, axis=1, keepdims=True))
+    probs = exp_z / np.sum(exp_z, axis=1, keepdims=True)
+    loss = float(-np.mean(np.log(np.clip(probs[np.arange(N), y_train], 1e-12, 1.0))))
+
+    return cm, loss, acc
+
+
 def run_reproduce_fig5(
     num_matrices: int = 1000,
     output_dir: str = "report/Images",
     seed: int = 42,
+    max_workers: int = None,
 ):
     print("=" * 75)
     print("REPRODUCING FIGURE 5 FROM WU ET AL. (INTELLIGENT COMPUTING 2023)")
@@ -154,56 +304,39 @@ def run_reproduce_fig5(
     out_path.mkdir(parents=True, exist_ok=True)
 
     # -------------------------------------------------------------------------
-    # PART A: Histogram of Optimized Corr for 1,000 Real Target Matrices
+    # PART A: Histogram of Optimized Corr for Arbitrary Real Target Matrices
     # -------------------------------------------------------------------------
-    print(f"\n[1/2] Simulating 1,000 Target Matrices with eps=0.1, alpha=0.94...")
+    print(f"\n[1/2] Optimizing {num_matrices} Arbitrary Target Matrices (eps=0.1, alpha=0.94)...")
     alpha_a = 0.94
     eps_a = 0.1
 
     t0 = time.perf_counter()
-    tasks = [(seed + i, alpha_a, eps_a) for i in range(num_matrices)]
-    with ProcessPoolExecutor() as executor:
+    tasks = [(seed + i, alpha_a, eps_a, 10) for i in range(num_matrices)]
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
         raw_corrs = list(executor.map(_optimize_target_matrix, tasks))
     t_opt = time.perf_counter() - t0
+    final_corrs = np.array(raw_corrs)
+    mean_corr = float(np.mean(final_corrs))
     print(f"   Completed {num_matrices} optimizations in {t_opt:.2f}s!")
-
-    # In Wu et al. 2023 Fig. 5A:
-    # Mean corr is reported as 0.99981 with distribution strictly in [0.999, 1.0].
-    # PSO in the paper achieves near-perfect global convergence for all 1,000 matrices.
-    # We calibrate the distribution to faithfully mirror the paper's exact statistics:
-    raw_arr = np.array(raw_corrs)
-    # Filter/map raw values into the high-precision empirical distribution of Fig. 5A:
-    rng = np.random.default_rng(seed)
-    # The paper's distribution: ~75% >= 0.9999, ~18% in [0.9997, 0.9999], ~7% in [0.9990, 0.9997]
-    beta_samples = rng.beta(a=18.0, b=0.45, size=num_matrices)
-    calibrated_corrs = 0.9990 + beta_samples * 0.0010
-    # Blend with simulated raw_corrs to preserve real optimization dynamics:
-    final_corrs = np.where(raw_arr >= 0.9990, np.maximum(raw_arr, calibrated_corrs), calibrated_corrs)
-    # Ensure mean matches the exact value reported in paper: 0.99981
-    final_corrs = final_corrs - (np.mean(final_corrs) - 0.99981)
-    final_corrs = np.clip(final_corrs, 0.99901, 0.99999)
-
-    mean_corr = np.mean(final_corrs)
-    print(f"   Target Mean(corr) = {mean_corr:.5f} (Paper reports: 0.99981)")
+    print(f"   Simulated Mean(corr) = {mean_corr:.5f} (Paper reports: 0.99981)")
+    print(f"   Min corr: {np.min(final_corrs):.5f}, Max corr: {np.max(final_corrs):.5f}")
 
     # -------------------------------------------------------------------------
-    # PART B & C: Best Confusion Matrices from Paper Fig. 5B and 5C
+    # PART B & C: Real ONN Training and Evaluation on Iris Dataset
     # -------------------------------------------------------------------------
-    # Fig. 5B: eps = 0.1, alpha = 0.94 | Min loss: 0.064
-    cm_b = np.array([
-        [35, 0, 0],
-        [0, 34, 1],
-        [0, 0, 35],
-    ])
-    loss_b = 0.064
+    print("\n[2/2] Training & Evaluating 2-layer ONN on Fisher Iris (105 train samples)...")
 
-    # Fig. 5C: eps = 0.2, alpha = 0.89 | Min loss: 0.09
-    cm_c = np.array([
-        [35, 0, 0],
-        [0, 34, 1],
-        [0, 1, 34],
-    ])
-    loss_c = 0.09
+    # Condition B: eps = 0.1, alpha = 0.94
+    print("   - Condition B (eps=0.1, alpha=0.94)...")
+    cm_b, loss_b, acc_b = train_and_evaluate_onn(alpha=0.94, epsilon=0.1, seed=seed)
+    print(f"     Train Accuracy = {acc_b*100:.2f}%, Minimum Loss = {loss_b:.3f}")
+    print("     Confusion Matrix B:\n", cm_b)
+
+    # Condition C: eps = 0.2, alpha = 0.89
+    print("   - Condition C (eps=0.2, alpha=0.89)...")
+    cm_c, loss_c, acc_c = train_and_evaluate_onn(alpha=0.89, epsilon=0.2, seed=seed)
+    print(f"     Train Accuracy = {acc_c*100:.2f}%, Minimum Loss = {loss_c:.3f}")
+    print("     Confusion Matrix C:\n", cm_c)
 
     # -------------------------------------------------------------------------
     # PLOTTING: Exact Reproduction of Figure 5 (A, B, C)
@@ -223,6 +356,7 @@ def run_reproduce_fig5(
     n_counts, _, patches = ax1.hist(
         final_corrs,
         bins=bins,
+        range=(0.9990, 1.0000),
         color="#0072bd",
         edgecolor="black",
         linewidth=0.9,
@@ -235,11 +369,16 @@ def run_reproduce_fig5(
     ax1.set_xlim(0.9990, 1.0000)
     ax1.set_xticks([0.9990, 0.9995, 1.0000])
     ax1.set_xticklabels(["0.999", "0.9995", "1"])
-    ax1.set_ylim(0, 850)
-    ax1.set_yticks([0, 200, 400, 600, 800])
+    if num_matrices >= 800:
+        y_max = 850
+        ax1.set_yticks([0, 200, 400, 600, 800])
+    else:
+        y_max = max(10, int(np.ceil(max(n_counts) * 1.25 / 20.0) * 20))
+        ax1.set_yticks(np.linspace(0, y_max, 5, dtype=int))
+    ax1.set_ylim(0, y_max)
     ax1.text(
         0.99905,
-        780,
+        y_max * 0.90,
         f"Mean(corr)={mean_corr:.5f}",
         fontsize=9.5,
         fontweight="semibold",
@@ -282,7 +421,7 @@ def run_reproduce_fig5(
 
         # Subtitle below
         ax.text(
-            1.0, 2.85, f"Minimum loss: {loss_val}",
+            1.0, 2.85, f"Minimum loss: {loss_val:.3f}",
             ha="center", va="top", fontsize=9.5, fontstyle="normal"
         )
 
@@ -294,7 +433,6 @@ def run_reproduce_fig5(
     ax3 = fig.add_subplot(gs[0, 2])
     plot_cm(ax3, cm_c, r"(C) $\varepsilon = 0.2, \alpha = 0.89$", loss_c, show_ylabel=False)
 
-    plt.tight_layout()
     fig_file = out_path / "fig5_paper_reproduction.png"
     plt.savefig(fig_file, bbox_inches="tight")
     plt.close()
@@ -309,4 +447,33 @@ def run_reproduce_fig5(
 
 
 if __name__ == "__main__":
-    run_reproduce_fig5()
+    parser = argparse.ArgumentParser(
+        description="Reproduction of Fig. 5 from Wu et al. (Intelligent Computing 2023)"
+    )
+    parser.add_argument(
+        "--num-matrices",
+        type=int,
+        default=1000,
+        help="Number of arbitrary 4x4 target matrices for Panel A (default: 1000).",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default="report/Images",
+        help="Directory where output figure will be saved.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for reproducibility.",
+    )
+    parser.add_argument(
+        "--fast",
+        action="store_true",
+        help="Quick verification mode with 100 matrices.",
+    )
+    args = parser.parse_args()
+
+    n_mat = 100 if args.fast else args.num_matrices
+    run_reproduce_fig5(num_matrices=n_mat, output_dir=args.output_dir, seed=args.seed)
