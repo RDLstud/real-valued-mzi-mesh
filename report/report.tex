@@ -15,9 +15,7 @@
 % PACKAGES FOR IMAGES
 \usepackage{graphicx}
 \graphicspath{{Images/}}
-\usepackage{subfig}
 \usepackage{caption}
-\usepackage{transparent}
 
 % STANDARD MATH PACKAGES
 \usepackage{amsmath}
@@ -31,10 +29,6 @@
 \usepackage{booktabs}
 \usepackage{colortbl}
 
-% PACKAGES FOR ALGORITHMS
-\usepackage{algorithm}
-\usepackage{algorithmic}
-
 % PACKAGES FOR REFERENCES & BIBLIOGRAPHY
 \usepackage[colorlinks=true,linkcolor=bluePoli,anchorcolor=black,citecolor=bluePoli,filecolor=black,menucolor=black,runcolor=black,urlcolor=bluePoli]{hyperref}
 \usepackage{cleveref}
@@ -45,357 +39,183 @@
 \usepackage{thmtools}
 \usepackage{fancyhdr}
 \usepackage{stfloats}
-\usepackage{balance}
 
 % Custom commands
 \newcommand{\Tr}{\operatorname{Tr}}
 \newcommand{\diag}{\operatorname{diag}}
-\newcommand{\Tstrut}{\rule{0pt}{2.4ex}}
-\newcommand{\Bstrut}{\rule[-1.0ex]{0pt}{0pt}}
+\newcommand{\Tstrut}{\rule{0pt}{2.0ex}}
+\newcommand{\Bstrut}{\rule[-0.6ex]{0pt}{0pt}}
 
 \input{Configuration_files/config}
 
 % Metadata
 \renewcommand{\title}{Real-Valued Optical Matrix Computing: Coherent vs. Incoherent MZI Meshes Analysis}
-\renewcommand{\author}{Candidate Name}
-\newcommand{\course}{Telecommunication Engineering - Ingegneria delle Telecomunicazioni}
-\newcommand{\advisor}{Prof. Name Surname}
-\newcommand{\firstcoadvisor}{Dr. Name Surname}
+\renewcommand{\author}{Roberto Di Lauro, Alessandro Ghiotto}
+\newcommand{\course}{Master's Degree in High Performance Computing Engineering -- Photonic Computing Course}
 \newcommand{\YEAR}{2025-2026}
 
 \begin{document}
 
 \input{Configuration_files/title_page}
 
-%-----------------------------------------------------------------------------
-% ABSTRACT & KEYWORDS
-%-----------------------------------------------------------------------------
-\noindent\textbf{Abstract} --- Integrated optical matrix computing provides transformative acceleration for machine learning and linear algebra, offering sub-nanosecond propagation latencies and extreme energy efficiency. While conventional coherent photonic meshes rely on Singular Value Decomposition (SVD) requiring dual multi-port interferometers, complex field detection, and phase-locked local oscillators, the recently proposed Type~3 architecture (Wu et al., 2023) maps arbitrary real matrices onto a single $(N+1)$-port unistochastic mesh with balanced differential photodetection. In this work, we present an exhaustive theoretical, numerical, and experimental investigation comparing coherent (Type~0) and incoherent unistochastic (Type~3) meshes along with emerging pseudo-real architectures (GridUnitary and FFTUnitary). We conduct an in-depth hardware tolerance benchmark across six physical error sources: directional coupler splitting ratio imbalances, thermal phase jitter, DAC quantization, Local Oscillator (LO) carrier drift, physical insertion loss scaling up to $N=32$, and dimensional noise scaling. Our findings demonstrate that while coherent schemes suffer catastrophic projection collapse under LO phase drift ($\mathcal{F} \to 0$ at $90^\circ$), the incoherent Type~3 mesh achieves absolute structural immunity ($\Delta\mathcal{F} = 0$) through balanced differential detection. Furthermore, closed-loop in-situ calibration fully absorbs severe fabrication defects ($0.86 \to >0.995$), standard 8-bit DAC control attains continuous-limit precision, and Type~3 retains superior noise resilience over Type~0 as dimension scales from $N=2$ to $8$. Application-level inference on the Iris benchmark confirms that optical meshes match the $91.1\%$ electronic baseline.
+% Table 1 queued to appear at the top of Page 2
+\begin{table*}[t]
+\vspace{-0.20cm}
+\caption{Comparative evaluation of photonic MZI topologies for real-valued matrix computing ($N=4$ baseline).}
+\label{table:architecture_comp}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{12pt}
+\renewcommand{\arraystretch}{0.95}
+\resizebox{0.88\textwidth}{!}{%
+\begin{tabular}{|lccccc|}
+\hline
+\rowcolor{bluePoli!25}
+\textbf{Architecture} & \textbf{Regime} & \textbf{Domain} & \textbf{Depth ($D$)} & \textbf{MZIs ($N=4$)} & \textbf{Heaters ($N=4$)} \Tstrut\Bstrut \\
+\hline \hline
+Type 0 (SVD) \cite{clements2016,shen2017} & Coherent & Complex & $2N + 1$ & 16 & 32 \Tstrut \\
+GridUnitary \cite{tian2022} & Coherent & Real & $N$ & 6 & 16 \\
+FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & \textbf{4} & \textbf{8} \\
+Type 1 (Direct) & Incoherent & Non-negative & $2N + 1$ & 16 & 16 \\
+Type 2 (Ref Arm) & Incoherent & Real & $2N + 1$ & 16 & 16 \\
+\rowcolor{bluePoli!10}
+\textbf{Type 3 (Differential)} \cite{wu2023} & \textbf{Incoherent} & \textbf{Real} & $\bm{N + 1}$ & \textbf{10} & \textbf{16} \Bstrut \\
+\hline
+\end{tabular}%
+}
+\vspace{-0.25cm}
+\end{table*}
 
-\vspace{0.15cm}
-\noindent\textbf{Keywords:} Integrated Photonics, Optical Computing, Mach-Zehnder Interferometer (MZI), Matrix-Vector Multiplication, Hardware Tolerance, Calibration, Differential Detection.
-\vspace{0.25cm}
-
 %-----------------------------------------------------------------------------
-% SECTION 1: INTRODUCTION
+% SECTION 1: INTRODUCTION & MOTIVATION
 %-----------------------------------------------------------------------------
 \section{Introduction}
 \label{sec:introduction}
 
-The explosive growth of artificial intelligence, high-performance computing, and real-time scientific data processing has exposed the fundamental thermal and interconnect bottlenecks of electronic CMOS architectures. Electronic accelerators, such as GPUs and specialized Tensor Processing Units (TPUs), suffer from von Neumann memory walls and resistive-capacitive line charging delays during massive matrix-vector multiplications (MVM). Photonic Integrated Circuits (PICs) have emerged as a disruptive computing paradigm, executing MVM passively at the speed of light with propagation latencies below 100~ps and energy dissipation restricted primarily to boundary optoelectronic conversion \cite{shen2017}.
+Optical computing, leveraging its fundamental advantages in terms of low energy consumption, passive speed-of-light propagation, and high throughput, offers a compelling paradigm to accelerate linear algebra operations. In modern deep learning and scientific computing, matrix-vector multiplication (MVM), $\mathbf{y} = \mathbf{M}\mathbf{x}$, constitutes the primary computational workload, dominating execution latency and energy expenditure. Conventional digital electronic hardware (such as CPUs, GPUs, and specialized accelerators) faces severe constraints related to memory bandwidth and communication latency, making the continuous transfer of matrix weights energetically expensive. Integrated Photonic Circuits (PICs) based on Mach-Zehnder Interferometer (MZI) meshes offer a promising alternative by executing linear transformations in the analog domain as light traverses passive waveguide channels, achieving low latency and high energy efficiency \cite{shen2017}.
 
-Historically, universal optical linear transformations have been synthesized using meshes of $2 \times 2$ Mach-Zehnder Interferometers (MZIs) structured according to triangular (Reck et al. \cite{reck1994}) or compact rectangular (Clements et al. \cite{clements2016}) topologies. To implement an arbitrary real-valued transformation matrix $\mathbf{M} \in \mathbb{R}^{N \times N}$, conventional systems employ Singular Value Decomposition (SVD):
+Crucially, the vast majority of practical artificial intelligence workloads, including neural network layers and classifiers, operate strictly on \textbf{real-valued} data and weight matrices ($\mathbf{M} \in \mathbb{R}^{N \times N}$, $\mathbf{x} \in \mathbb{R}^N$). However, foundational universal optical architectures---such as the canonical Singular Value Decomposition (SVD) mesh proposed by Clements et al. \cite{clements2016} and demonstrated by Shen et al. \cite{shen2017}---were originally formulated to manipulate \textbf{complex-valued} optical fields ($\mathbb{C}^N$). Mapping real-valued mathematics onto complex optical fields introduces substantial physical redundancies: it necessitates doubling the number of thermo-optic phase shifters ($2N^2$ vs. $N^2$ degrees of freedom), increases the optical cascade depth to $2N+1$ (accumulating significant propagation and insertion loss), and requires a complex coherent detection apparatus comprising an optical reference path (Local Oscillator) and directional coupler mixers to reconstruct the output fields.
+
+In this work, we conduct a systematic comparative benchmark between coherent and incoherent MZI mesh paradigms specifically targeted at real-valued matrix computing. Our central objective is to evaluate whether eliminating complex-field over-parameterization and avoiding coherent detection apparatus overheads translates into superior noise resilience, lower power consumption, and enhanced physical scalability under realistic operating conditions. To capture realistic circuit behavior, we examine how fabrication tolerances and dynamic fluctuations affect computing fidelity. Specifically, we investigate phase actuator deviations induced by thermal jitter alongside manufacturing variations in the directional coupler splitting ratios. We also evaluate the system vulnerability to carrier phase drift along the Local Oscillator path and determine the driver precision limits imposed by DAC quantization. Furthermore, we analyze how optical insertion loss and electrical heater power scale as the network dimension increases up to $N=32$. In a separate study, we assess the application-level impact of these imperfections by evaluating classification accuracy on the Fisher Iris benchmark dataset.
+
+To explore this design space, we systematically benchmark five representative MZI topologies across coherent and incoherent regimes (summarized in Table~\ref{table:architecture_comp}), investigating whether abandoning complex-field constraints yields superior physical scaling and noise tolerance under realistic operating conditions.
+
+%-----------------------------------------------------------------------------
+% SECTION 2: ARCHITECTURAL FORMULATIONS & DETECTION PHYSICS
+%-----------------------------------------------------------------------------
+\section{Architectural Formulations \& Detection Physics}
+\label{sec:architectures}
+
+\subsection{Evolution of Incoherent MZI Meshes \& Type~3 Formulation}
+In coherent meshes, computational addition relies on wave interference, requiring temporal coherence ($\tau_c \approx 1/\Delta\nu$), identical optical frequencies, and state non-orthogonality to transform complex field vectors ($\mathbf{E}_{\mathrm{out}} = \mathbf{U}\mathbf{E}_{\mathrm{in}}$). Conversely, when channels carry mutually incoherent carriers with distinct frequencies ($\omega_j \neq \omega_k$), the fields are mutually orthogonal over the detection window:
 \begin{equation}
-\label{eq:svd}
-\mathbf{M} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^\dagger
+\label{eq:incoherent_ortho}
+\langle E_j(t) E_k^*(t) \rangle = P_{\mathrm{in}, j} \delta_{jk}, \quad P_{\mathrm{total}} = \sum_{j=1}^N P_j
 \end{equation}
-where $\mathbf{U} \in \mathrm{U}(N)$ and $\mathbf{V} \in \mathrm{U}(N)$ are unitary multi-port interferometers, and $\mathbf{\Sigma} = \diag(\sigma_1, \dots, \sigma_N)$ is an optical attenuation or amplification array. While mathematically universal, this classical approach (denoted as \textbf{Type 0}) introduces severe physical limitations \cite{pai2019}:
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{Interferometric Complexity:} Operations are performed on complex optical electric fields $\bm{E} \in \mathbb{C}^N$, necessitating sub-MHz laser linewidths, inter-channel phase-locking, and coherent homodyne/heterodyne receivers with an on-chip Local Oscillator (LO).
-    \item \textbf{High Optical Depth \& Loss:} Cascading $\mathbf{V}^\dagger$, $\mathbf{\Sigma}$, and $\mathbf{U}$ requires an optical depth of $2N + 1$ MZI columns. At $N=32$, cumulative waveguide propagation and coupler excess losses exceed 20~dB, reaching the photodetector sensitivity threshold.
-    \item \textbf{Excessive Power Dissipation:} Controlling $2N^2$ thermo-optic phase shifters dissipates significant electrical power and induces strong thermal crosstalk across closely spaced waveguides.
+Because cross-interference vanishes, relative phases are irrelevant and detected powers sum linearly.
+
+Crucially, wave interference is not eliminated: within each individual $2 \times 2$ MZI, light undergoes deterministic single-carrier \textbf{self-interference} between its two internal arms to modulate power transmission. However, the mesh matrix is exploited differently: rather than transforming field amplitudes, it routes optical powers according to a \textbf{unistochastic matrix} $B_{kj} = |U_{kj}|^2 \in [0, 1]$:
+\begin{equation}
+\label{eq:unistochastic}
+P_{\mathrm{out}, k} = \sum_{j=1}^N |U_{kj}|^2 P_{\mathrm{in}, j}
+\end{equation}
+Linear operations are thus executed directly in optical intensity, eliminating inter-channel phase tracking and additional coherent detection apparatus.
+
+From this foundation, three incoherent topologies have evolved:
+
+\textbf{Type~1 (Direct):} An evolution of the classical SVD cascade operating in intensity, where eliminating phase-sensitive degrees of freedom halves the phase shifters (from $2N^2$ to $N^2$). However, because detected powers and unistochastic transfer coefficients are strictly non-negative ($|U_{ij}|^2 \ge 0$), Type~1 is fundamentally restricted to positive matrices ($M_{ij} \in \mathbb{R}_+$), encountering the \textbf{sign barrier}.
+
+\textbf{Type~2 (Reference Arm):} An evolution of Type~1 that introduces an auxiliary reference channel within the cascade to perform differential intensity subtraction, enabling signed matrix computing ($M_{ij} \in \mathbb{R}$) while retaining the deep optical depth ($D = 2N+1$).
+
+\textbf{Type~3 (Simplified Differential Mesh \cite{wu2023}):} Circumvents cascaded stages using a \textbf{single $(N+1) \times (N+1)$ unitary mesh} ($D = N+1$, $N^2$ phase shifters: 10 MZIs and 16 heaters for $N=4$, halving complexity vs. Type~0). Input signals modulate carrier powers ($P_{\mathrm{in}, j} = x_j^2$), while port $N+1$ acts as an unexcited reference ($P_{\mathrm{in}, N+1} = 0$). Balanced photodetectors (BPDs) subtract reference port $N+1$ from each computational port $i$:
+\begin{align}
+\label{eq:type3}
+I_{\mathrm{diff}, i} &\propto P_{\mathrm{out}, i} - P_{\mathrm{out}, N+1} \nonumber \\
+&= \sum_{j=1}^N \left( |U_{i, j}|^2 - |U_{N+1, j}|^2 \right) P_{\mathrm{in}, j}
+\end{align}
+synthesizing continuous bipolar weights $M_{ij} = |U_{i, j}|^2 - |U_{N+1, j}|^2 \in [-1, 1]$.
+
+\subsection{Coherent Meshes \& Homodyne Detection}
+Coherent computing encodes data onto field amplitudes $E_{\mathrm{in}, j} \propto x_j$. As our baseline, canonical Type~0 \cite{clements2016,shen2017} implements SVD, $M = U \Sigma V^\dagger$, cascading three MZI stages ($U$, attenuators $\Sigma$, $V^\dagger$) with depth $D = 2N+1$ and $2N^2$ phase shifters.
+
+\textbf{Pseudo-Real Architecture} \cite{tian2022}: Rather than cascading three stages, pseudo-real computing embeds the target real matrix into a single designed unitary matrix $U_D = M + iM'$ with $M = \operatorname{Re}(U_D)$. Using SVD $M = U\Sigma V^\dagger$ and $M' = U\Sigma' V^\dagger$, the unitarity condition requires:
+\begin{align}
+\label{eq:pseudoreal}
+U_D U_D^\dagger &= (M + iM')(M + iM')^\dagger \nonumber \\
+&= U(\Sigma + i\Sigma')V^\dagger V(\Sigma + i\Sigma')^\dagger U^\dagger = I
+\end{align}
+which directly implies $\Sigma^2 + \Sigma'^2 = I$, yielding:
+\begin{equation}
+\label{eq:sigma_sol}
+\Sigma' = \sqrt{I - \Sigma^2}\,S, \quad S = \operatorname{diag}(\pm 1, \dots, \pm 1)
+\end{equation}
+The $N$ independent binary signs in $S$ yield at least $2^N$ candidate unitary matrices satisfying $\operatorname{Re}(U_D) = M$. Hence, rather than three cascaded MZI meshes for $U$, $\Sigma$, and $V$, a single unitary mesh is sufficient, achieving minimal optical depth ($< 1/2$ of SVD). We benchmark two topologies:
+\begin{enumerate}[label=\alph*),leftmargin=*,nosep]
+\item GridUnitary: Clements rectangular mesh ($D = N$, $N^2$ phase shifters).
+\item FFTUnitary: butterfly network with dyadic strides ($D = \log_2 N$, $(N/2)\log_2 N$ MZIs).
 \end{enumerate}
 
-Eliminating this complex-valued redundancy provides the foundational rationale for dedicated real-valued architectures. Pruning superfluous phase shifters and compressing optical depth inherently enhances physical noise resilience. Two key paradigms have emerged: (i) \textbf{Pseudo-Real coherent meshes} \cite{tian2022}, synthesizing $\mathbf{M} \approx \operatorname{Re}(\mathbf{U})$ via single unitary blocks such as planar Clements grids or Cooley-Tukey butterfly FFTUnitary topologies \cite{jing2017}; and (ii) \textbf{Incoherent unistochastic meshes} \cite{wu2023} (\textbf{Type~3}), mapping intensity-modulated inputs across an $(N+1)$-port unitary mesh with balanced differential detection, completely eliminating the Local Oscillator.
+\vspace{0.15cm}
+Homodyne Detection \& Reference Path Sensitivity: To retrieve the real-valued product, the laser source $I_{\mathrm{in}}$ is split into two paths \cite{tian2022}: a fraction $\mu I_{\mathrm{in}}$ excites the amplitude-encoded inputs $E_{\mathrm{in}} \propto x$, while $(1-\mu)I_{\mathrm{in}}$ feeds an unmodulated reference (Local Oscillator) $E_{\mathrm{ref}}$ routed to the outputs. At each port, output field $E_{\mathrm{out}} = \sum_j (U_D)_{ij} x_j$ interferes with $E_{\mathrm{ref}}$ in a 50:50 coupler, producing complementary homodyne intensities:
+\begin{equation}
+\label{eq:homodyne_pm}
+I_\pm = |E_{\mathrm{ref}}|^2 + |E_{\mathrm{out}}|^2 \pm |E_{\mathrm{ref}}||E_{\mathrm{out}}| \cos(\phi_{\mathrm{out}} - \phi_{\mathrm{ref}})
+\end{equation}
+Balanced photodetection (BPD) subtracts $I_-$ from $I_+$, canceling common-mode intensities:
+\begin{align}
+\label{eq:homodyne}
+I &= I_+ - I_- = 2 |E_{\mathrm{ref}}||E_{\mathrm{out}}| \cos(\phi_{\mathrm{out}} - \phi_{\mathrm{ref}}) \nonumber \\
+&= 2 |E_{\mathrm{ref}}| \operatorname{Re}(E_{\mathrm{out}})
+\end{align}
+where setting reference phase $\phi_{\mathrm{ref}} = 0$ recovers $I \propto 2\sqrt{\mu(1-\mu)}I_{\mathrm{in}}(Mx)$, intrinsically supporting signed real matrix computing ($M_{ij} \in \mathbb{R}$). However, reference path phase drift ($\Delta\phi_{\mathrm{LO}} = \phi_{\mathrm{ref}} - \phi_{\mathrm{in}}$) causes severe cosine signal decay ($\cos\Delta\phi_{\mathrm{LO}} \to 0$ at $90^\circ$), strictly demanding active optical phase locking.
 
-In this work, we present a unified comparative characterization of these architectures for $N = 4 \times 4$ operators with scalability examined up to $N = 8 \times 8$ and insertion loss analyzed up to $N = 32$. We formalize their transfer functions, evaluate target compilation fidelity, and conduct an exhaustive hardware tolerance benchmark across six physical error sources: directional coupler splitting ratio imbalances ($\epsilon \in [-0.2, 0.2]$), dynamic thermal phase jitter ($\sigma_\theta$), DAC quantization (4--16 bits), Local Oscillator carrier drift ($\Delta\phi_{\mathrm{LO}}$), dimensional noise scaling, and application-level neural inference.
+\subsection{Matrix Optimization, Compilation \& Regularization}
+\label{subsec:optimization}
+Compiling target matrix $\mathbf{T} \in \mathbb{R}^{N \times N}$ onto phase shifters $\bm{\theta} \in [0, 2\pi)^K$ requires maximizing the Pearson row/column cosine correlation fidelity defined by Wu et al. \cite{wu2023}:
+\begin{equation}
+\label{eq:corr}
+\mathcal{F}(\bm{\theta}) = \frac{1}{2N} \sum_{k=1}^N \left( \frac{\mathbf{T}_{k, :} \cdot \mathbf{M}_{k, :}}{\|\mathbf{T}_{k, :}\| \|\mathbf{M}_{k, :}\|} + \frac{\mathbf{T}_{:, k} \cdot \mathbf{M}_{:, k}}{\|\mathbf{T}_{:, k}\| \|\mathbf{M}_{:, k}\|} \right)
+\end{equation}
+Optimization is performed via bounded L-BFGS-B initialized with Latin Hypercube Sampling (LHS) across the multi-dimensional phase space $[0, 2\pi)^K$ to escape poor local minima.
 
-%-----------------------------------------------------------------------------
-% SECTION 2: ARCHITECTURAL FORMULATION & TOPOLOGY
-%-----------------------------------------------------------------------------
-\section{Architectures \& Formulations}
-\label{sec:architecture}
-
-\subsection{Coherent Paradigms (Type 0 and Pseudo-Real)}
-Coherent optical computing architectures encode input vectors $\bm{x} \in \mathbb{R}^N$ directly onto optical field amplitudes. While classical Type~0 deploys the full SVD cascade, pseudo-real meshes \cite{tian2022} synthesize target matrices as $\mathbf{M} = \operatorname{Re}(\mathbf{U} e^{-j \Delta\phi_{\mathrm{LO}}})$, where the unitary operator $\mathbf{U} \in \mathrm{U}(N)$ is compiled onto either: (i) \textbf{GridUnitary (Clements):} a planar arrangement of $N(N-1)/2$ MZIs structured into $N$ alternating stages of nearest-neighbour couplers; or (ii) \textbf{FFTUnitary (Butterfly):} a Cooley-Tukey inspired topology \cite{jing2017} alternating local MZI couplings with spatial waveguide crossovers of stride $2^s$ ($s=0, \dots, \log_2 N - 1$). This butterfly geometry achieves minimal optical depth $O(\log_2 N)$, requiring merely $0.5 N \log_2 N$ MZIs ($4$ MZIs for $N=4$, representing a $75\%$ component reduction relative to SVD). Coherent extraction of signed real values necessitates balanced homodyne detection, mixing the transmitted field with an unmodulated optical reference arm: $I \propto \operatorname{Re}(\bm{E}_{\mathrm{out}} \bm{E}_{\mathrm{LO}}^*) = |\bm{E}_{\mathrm{out}}| |\bm{E}_{\mathrm{LO}}| \cos(\Delta\phi_{\mathrm{LO}})$.
-
-\subsection{Incoherent Differential Paradigm (Type 3)}
-The Type~3 architecture \cite{wu2023} feeds $N$ intensity-modulated, mutually incoherent optical carriers ($P_{\mathrm{in}, N+1} = 0$) into an $(N+1)$-port unitary mesh $\mathbf{A} \in \mathrm{U}(N+1)$. Output powers follow the unistochastic matrix $b_{kj} = |a_{kj}|^2$. Reference channel $k=1$ is routed with computational channels $i \in \{1, \dots, N\}$ to balanced photodiode pairs, realizing signed real coefficients via differential subtraction: $M_{ij} = |a_{i+1, j}|^2 - |a_{1, j}|^2 \in [-1, 1]$. Performing subtraction in the electrical domain completely eliminates the Local Oscillator, conferring absolute structural immunity to laser carrier phase drift.
-
-\begin{table}[t]
-\vspace{-0.2cm}
-\caption{Architectural Comparison for Real Linear Transformations.}
-\label{table:architecture_comp}
-\centering
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{|lccccc|}
-\hline
-\rowcolor{bluePoli!25}
-\textbf{Architecture} & \textbf{Depth} & \textbf{MZI ($N$=4)} & \textbf{MZI ($N$=8)} & \textbf{LO Needed?} & \textbf{Detection} \Tstrut\Bstrut \\
-\hline \hline
-Type 0 (SVD) \cite{clements2016} & $2N + 1$ & 16 & 64 & \textbf{Yes} & Homodyne \Tstrut \\
-GridUnitary \cite{tian2022} & $N$ & 6 & 28 & \textbf{Yes} & Homodyne \\
-FFTUnitary \cite{tian2022} & $\bm{\log_2 N}$ & \textbf{4} & \textbf{12} & \textbf{Yes} & Homodyne \\
-\rowcolor{bluePoli!10}
-\textbf{Type 3 (Wu et al.)} \cite{wu2023} & $\bm{N + 1}$ & \textbf{10} & \textbf{36} & \textbf{NO} & \textbf{Differential} \Bstrut \\
-\hline
-\end{tabular}%
-}
-\vspace{-0.1cm}
-\end{table}
+\textbf{Physical Non-Vanishing Norm Regularization:} Because cosine correlation metric (\ref{eq:corr}) is strictly scale-invariant, unconstrained numerical solvers can converge toward trivial, extinguished optical states where output powers nearly cancel ($P_{\mathrm{out}, i} \approx P_{\mathrm{out}, N+1}$, $\|\mathbf{M}\|_F \to 0$). While mathematically achieving high correlation in noise-free simulations, such states are physically non-viable because the differential optical power is drowned out by photodetector dark current and noise. To guarantee robust optical contrast and high SNR, we enforce a soft regularization constraint:
+\begin{equation}
+\label{eq:regularization}
+\|\mathbf{M}\|_F \ge 0.15
+\end{equation}
+preserving robust, noise-tolerant compilation ($\overline{\mathcal{F}} > 0.998$) with high optical transmission.
 
 %-----------------------------------------------------------------------------
-% SECTION 3: MATRIX COMPILATION & OPTIMIZATION
+% SECTION 3: HARDWARE BENCHMARKS & IMPERFECTIONS
 %-----------------------------------------------------------------------------
-\section{Target Matrix Optimization}
-\label{sec:optimization}
+\section{Hardware Benchmarks \& Imperfections}
+\label{sec:results}
 
-Compiling an arbitrary target $\mathbf{T} \in \mathbb{R}^{N \times N}$ requires finding the phase vector $\bm{\theta} \in [0, 2\pi)^K$ maximizing the Pearson cosine correlation: $\mathcal{F}(\bm{\theta}) = \operatorname{corr}(\mathbf{T}, \mathbf{M}(\bm{\theta})) = \Tr(\mathbf{T}^T \mathbf{M}(\bm{\theta})) / (\|\mathbf{T}\|_F \|\mathbf{M}(\bm{\theta})\|_F)$. Optimization is performed via multi-start bounded L-BFGS-B initialized with Latin Hypercube Sampling (LHS). Across 100 Gaussian random matrices ($N=4$), Type~0 and Type~3 achieve near-unity correlation ($\overline{\mathcal{F}} > 0.999$), GridUnitary attains $\overline{\mathcal{F}} = 0.9953$, while single-block FFTUnitary achieves $\overline{\mathcal{F}} = 0.7732$ due to its constrained parameter subspace ($4$ MZIs for $16$ matrix elements). Expressivity in FFTUnitary is readily recovered through depth-stacking (Appendix~\ref{app:fftunitary}). To prevent scale-invariant optimization from converging onto extinguished states ($\|\mathbf{M}\|_F \to 0$), a soft penalty enforcing $\|\mathbf{M}\|_F \ge 0.15$ ensures physically noise-resilient solutions.
+We subjected all meshes to numerical stress tests reflecting physical foundry and operating imperfections.
 
-%-----------------------------------------------------------------------------
-% SECTION 4: HARDWARE TOLERANCE & SCALING INSIGHTS
-%-----------------------------------------------------------------------------
-\section{Hardware Tolerance \& System Scaling}
-\label{sec:tolerances}
+\textbf{Local Oscillator Phase Drift:} Under realistic background defects ($\epsilon = 0.05$ coupler error, $\sigma_\theta = 2.0^\circ$ thermal jitter), sweeping LO drift $\Delta\phi_{\mathrm{LO}} \in [0^\circ, 180^\circ]$ causes cosine collapse in Type~0 and GridUnitary: fidelity plunges from $0.952$ to $0.015$ at $90^\circ$ and inverts at $180^\circ$. A drift of merely $10^\circ$ degrades Type~0 below Type~3 ($0.884$). In contrast, Type~3 exhibits \textbf{100\% structural immunity} ($\Delta\mathcal{F} = 0$), eliminating optical phase-locked loops entirely.
 
-Silicon photonic computing is governed by fabrication tolerances, thermal fluctuations, and control discretization:
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{LO Phase Sensitivity:} Coherent meshes degrade as $\mathcal{F} \propto \cos(\Delta\phi_{\mathrm{LO}})$, suffering projection collapse ($\mathcal{F} = 0$) at $90^\circ$ and sign inversion at $180^\circ$. Under stochastic jitter ($\sigma_{\mathrm{LO}} \le 30^\circ$), coherent fidelity falls to $0.84$. Conversely, incoherent Type~3 maintains absolute structural immunity ($\mathcal{F} = 1.0000$) across all LO disturbance levels (Appendix~\ref{app:lo_drift}, Fig.~\ref{fig:lo_drift}).
-    \item \textbf{Coupler Imbalances \& In-Situ Tuning:} Split ratio deviations $\epsilon \in [-0.2, 0.2]$ degrade open-loop fidelity to $0.86$. Closed-loop in-situ calibration (Appendix~\ref{app:tolerances}, Alg.~\ref{alg:insitu}) absorbs these defects into the phase shifters, fully restoring correlation above $0.995$ (Fig.~\ref{fig:tolerance_comprehensive}B).
-    \item \textbf{DAC Quantization:} Control degrades below $6$ bits ($\mathcal{F} < 0.90$), whereas standard 8-bit DAC precision attains $\mathcal{F} > 0.994$, converging to continuous floating-point performance (Fig.~\ref{fig:tolerance_comprehensive}C).
-    \item \textbf{Dimensional Noise Scaling ($N \in [2, 8]$):} Sweeping matrix dimension under phase noise reveals that Type~3 maintains systematically higher fidelity and $36\%$ lower degradation than Type~0 at $N=8$, directly benefiting from halved optical depth ($N+1$ vs $2N+1$) and bounded unistochastic differences (Appendix~\ref{app:dim_scaling}, Fig.~\ref{fig:dim_scaling}).
-    \item \textbf{Power \& Loss Scalability:} Halving active heaters yields an empirical 50.8\% power saving ($327.2$~mW vs. $643.8$~mW at $N=4$), while reducing optical cascade depth delivers a $6.8\times$ optical transmission advantage over Type~0 at $N=32$ (Appendix~\ref{app:power_loss}, Fig.~\ref{fig:exp3}).
-    \item \textbf{Application-Level Inference:} On the Iris classification benchmark, both optical meshes reach the $91.1\%$ electronic baseline, tolerating phase noise up to $\sigma_\theta \approx 4^\circ$ before the sharp ``accuracy cliff'' at $5^\circ$ (Appendix~\ref{app:iris}, Fig.~\ref{fig:exp5}).
-\end{enumerate}
+\textbf{Thermal Phase Jitter \& Coupler Imbalance:} Thermal phase noise $\theta_k \sim \mathcal{N}(\theta_k, \sigma_\theta^2)$ shows graceful degradation, with Type~0 and Type~3 sustaining $\mathcal{F} \ge 0.90$ up to $\sigma_\theta \approx 4.0^\circ$. For directional coupler power-splitting errors $\epsilon \in [0.00, 0.20]$ ($50\% \pm \epsilon$), Type~0 demonstrates higher open-loop tolerance due to parameter redundancy across its cascaded stages, whereas Type~3 exhibits higher sensitivity to coupler splitting deviations, degrading toward $\mathcal{F} \approx 0.50$ at $\epsilon = 0.20$.
+
+\textbf{DAC Quantization Limits:} Discretizing phase angles with $B$-bit DACs ($\Delta\theta = 2\pi / 2^B$) shows severe distortion for $B < 6$ bits ($\mathcal{F} < 0.90$), while $B = 8$ bits ($\Delta\theta \approx 1.4^\circ$) reaches $\mathcal{F} = 0.994$, saturating floating-point limits. Because thermal jitter satisfies $\sigma_\theta \ge 2.0^\circ$, 8-bit quantization is completely masked by thermal fluctuations, rendering 12-bit or 16-bit drivers unnecessary.
+
+\textbf{Dimensional Scaling, Insertion Loss \& Power:} With facet loss $L_{\mathrm{cpl}} = 1.5$~dB and MZI loss $L_{\mathrm{MZI}} = 0.26$~dB ($\text{Loss} = 2 L_{\mathrm{cpl}} + D \cdot L_{\mathrm{MZI}}$), Type~0 ($D = 2N+1$) reaches $19.9$~dB loss at $N=32$ ($-20$~dBm receiver limit for $0$~dBm input), whereas Type~3 ($D = N+1$) incurs only $11.6$~dB, yielding an \textbf{$8.3$~dB advantage ($6.8\times$ higher power)}. Cascade phase variance scales as $\sim 2N\sigma_\theta^2$ in Type~0 vs $\sim (N+1)\sigma_\theta^2$ in Type~3; at $N=8$ ($\sigma_\theta = 6^\circ$), Type~3 reduces error by $36\%$. Heater power for $N=4$ drops from $643.8$~mW in Type~0 to $327.2$~mW in Type~3 (\textbf{$50.8\%$ power savings}).
+
+\textbf{Machine Learning Inference (Accuracy Cliff):} Mapping weights for the Fisher Iris task ($91.1\%$ baseline) shows classification remains $>85\%$ down to $\operatorname{corr} \approx 0.80$. Beyond $\sigma_\theta \approx 5.0^\circ$, an ``Accuracy Cliff'' occurs where accuracy drops to chance level ($33.3\%$). This validates that optical networks tolerate moderate noise, with Type~3 matching the algorithmic robustness of coherent meshes while halving hardware complexity.
 
 %-----------------------------------------------------------------------------
-% SECTION 5: CONCLUSIONS
+% SECTION 4: CONCLUSIONS
 %-----------------------------------------------------------------------------
 \section{Conclusions}
 \label{sec:conclusions}
 
-This work establishes that avoiding complex-unitary over-parameterization directly reduces optical depth and component count, substantially enhancing physical noise resilience. Incoherent Type~3 delivers complete structural immunity to LO drift and laser phase noise with halved optical depth, while FFTUnitary offers minimal logarithmic scaling $O(\log_2 N)$ for coherent systems. Furthermore, in-situ calibration, 8-bit DAC control, and verified application accuracy on pattern classification establish a robust, practical foundation for scalable real-valued photonic neural accelerators.
+Eliminating complex-unitary over-parameterization significantly improves the physical scalability and noise tolerance of photonic matrix computing. Incoherent differential meshes (Type~3) provide complete structural immunity to LO drift, halving cascade depth and active power. With an $8.3$~dB transmission advantage at $N=32$, 8-bit DAC saturation, and neural accuracy matching coherent SVD, Type~3 establishes a scalable foundation for analog optical AI acceleration.
 
 %-----------------------------------------------------------------------------
 % BIBLIOGRAPHY
 %-----------------------------------------------------------------------------
+\vspace{-0.15cm}
 \scriptsize
 \bibliography{bibliography}
-
-%=============================================================================
-% APPENDIX STARTS ON PAGE 3
-%=============================================================================
-\clearpage
-\onecolumn
-\appendix
-\section*{Appendix: Extended Hardware Characterization \& Visualizations}
-\addcontentsline{toc}{section}{Appendix}
-
-\renewcommand{\thesubsection}{\Alph{subsection}}
-
-%-----------------------------------------------------------------------------
-% APPENDIX A: UNIFIED 5-TOPOLOGY BENCHMARK
-%-----------------------------------------------------------------------------
-\subsection{Unified Benchmark Across All Five Photonic Topologies}
-\label{app:unified_benchmark}
-
-To establish a direct empirical comparison across the state-of-the-art photonic computing paradigms, we benchmarked all five architectures on identical target matrices ($N=4$): (1) Type~0 coherent SVD mesh; (2) Type~1 positive-valued direct intensity mesh; (3) Type~2 excess reference port subtraction mesh; (4) Type~3 unistochastic differential mesh; and (5) Pseudo-Real homodyne mesh.
-
-Figure~\ref{fig:all_topologies} presents the four-panel comparative evaluation:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Panel (A) --- Expressivity \& The Sign Barrier:} On positive matrices ($T_{ij} \ge 0$), all five topologies achieve near-perfect representation ($\mathcal{F} \ge 0.999$). However, on real signed matrices ($T_{ij} \in \mathbb{R}$), \textbf{Type~1 completely collapses} ($\mathcal{F} \approx 0.57$). Optical intensity $|E|^2 \ge 0$ is strictly non-negative; without differential balanced detection or coherent homodyne projection, negative matrix entries cannot be physically realized. Types 0, 2, 3, and Pseudo-Real all achieve $\mathcal{F} > 0.998$.
-    \item \textbf{Panel (B) --- Local Oscillator Phase Drift:} Sweeping LO reference phase error $\Delta\phi_{\mathrm{LO}} \in [0^\circ, 90^\circ]$ destroys coherent architectures (Type~0 and Pseudo-Real drop to $\mathcal{F} \approx 0.20$). In contrast, incoherent differential architectures (Type~2 and Type~3) are \textbf{100\% immune} ($\mathcal{F} = 1.000$ flat line) because they perform subtraction purely in the electrical intensity domain without an optical reference arm.
-    \item \textbf{Panel (C) --- Phase Jitter Noise Degradation:} Under thermal phase jitter $\sigma_\theta \in [0^\circ, 10^\circ]$, Type~3 and Type~2 exhibit graceful degradation, retaining usable correlation ($\mathcal{F} \ge 0.90$) up to $\sigma_\theta \approx 4.5^\circ$.
-    \item \textbf{Panel (D) --- Physical Hardware Footprint:} Optical depth is compressed from $2N+1 = 9$ (Types 0, 1, 2) down to $N+1 = 5$ (Type~3) and $N = 4$ (Pseudo-Real). Active heater count is cut by 50\% from $2N^2 = 32$ (Type~0) down to $N^2 = 16$ (Types 1, 2, 3, and Pseudo-Real).
-\end{itemize}
-
-\begin{figure*}[h!]
-    \centering
-    \includegraphics[width=0.92\textwidth]{all_topologies_comparison.png}
-    \caption{Unified comparative benchmark across all five photonic MZI architectures ($N=4$). \textbf{(A)} Expressivity on positive vs. signed target matrices, illustrating the catastrophic failure of Type~1 on signed weights. \textbf{(B)} Optical Local Oscillator (LO) carrier phase drift sensitivity, proving complete immunity of incoherent differential meshes (Types 2 and 3). \textbf{(C)} Thermal phase jitter noise degradation across signed architectures. \textbf{(D)} Hardware physical footprint comparison: optical depth and active heater count.}
-    \label{fig:all_topologies}
-\end{figure*}
-
-%-----------------------------------------------------------------------------
-% APPENDIX B: LO DRIFT STUDY
-%-----------------------------------------------------------------------------
-\subsection{Local Oscillator Sensitivity \& Stochastic Jitter Analysis}
-\label{app:lo_drift}
-
-In coherent optical neural networks, extracting the real-valued signed computational result necessitates beating the output signal field with an unmodulated reference arm derived from the primary laser source (Local Oscillator, LO). In integrated circuits, any thermal fluctuation or acoustic vibration along the bypass waveguide introduces an optical path length mismatch $\Delta L$, producing an uncontrolled phase drift $\Delta\phi_{\mathrm{LO}}$.
-
-Figure~\ref{fig:lo_drift} details the numerical evaluation for $N = 4$ across three operational scenarios:
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{Deterministic LO Phase Drift ($\sigma_\theta = 0$):} Depicted in Fig.~\ref{fig:lo_drift}(a). Type~0 SVD strictly traces the physical cosine projection $\operatorname{Re}(\mathbf{M} e^{-j\Delta\phi_{\mathrm{LO}}}) \propto \cos(\Delta\phi_{\mathrm{LO}})$, crossing zero at $90^\circ$ and yielding total sign inversion at $180^\circ$. GridUnitary and FFTUnitary exhibit steep degradation under phase rotation. In sharp contrast, Type~3 remains perfectly flat at correlation $1.0000$, validating its intrinsic immunity to optical phase reference drift.
-    \item \textbf{Pure Stochastic LO Jitter ($\sigma_\theta = 0$):} Depicted in Fig.~\ref{fig:lo_drift}(b). High-frequency phase jitter $\sigma_{\mathrm{LO}} \in [0^\circ, 28.6^\circ]$ causes mean correlation to drop and widens the $\pm 1\sigma$ confidence interval for coherent meshes, whereas Type~3 exhibits zero variance.
-    \item \textbf{Coupled Global Noise ($\sigma_\theta = \sigma_{\mathrm{LO}} = \sigma$):} Depicted in Fig.~\ref{fig:lo_drift}(c). When ambient thermal noise perturbs both the internal MZI phase shifters and the external LO path simultaneously, coherent meshes suffer from compound multiplicative degradation, while Type~3 experiences noise solely through its internal phase shifters.
-\end{enumerate}
-
-\begin{figure*}[h!]
-    \centering
-    \includegraphics[width=0.96\textwidth]{lo_drift_study.png}
-    \caption{Comparative Local Oscillator (LO) sensitivity and phase noise benchmark ($N=4$). \textbf{(a)} Deterministic phase drift $\Delta\phi_{\mathrm{LO}} \in [0^\circ, 180^\circ]$, illustrating the cosine collapse of coherent meshes vs. the absolute immunity of Type~3. \textbf{(b)} Pure stochastic LO jitter $\sigma_{\mathrm{LO}} \in [0^\circ, 28.6^\circ]$ with ideal internal phase shifters ($\sigma_\theta = 0$). \textbf{(c)} Coupled global stochastic noise where thermal fluctuations perturb both internal phase shifters and the LO reference line simultaneously ($\sigma_\theta = \sigma_{\mathrm{LO}} = \sigma$).}
-    \label{fig:lo_drift}
-\end{figure*}
-
-%-----------------------------------------------------------------------------
-% APPENDIX C: NOISE SCALING VS DIMENSION N
-%-----------------------------------------------------------------------------
-\subsection{Figure of Merit Scaling vs. Matrix Dimension \texorpdfstring{$N$}{N} Under Phase Noise}
-\label{app:dim_scaling}
-
-A critical physical question in optical computing scalability is how noise sensitivity evolves as matrix dimension $N$ increases. In Type~0, the optical depth is $2N+1$, and light traverses $2N$ cascaded phase shifters. In Type~3, optical depth is $N+1$, halving the cascade length. For independent Gaussian phase errors $\theta_k \sim \mathcal{N}(0, \sigma_\theta^2)$, the accumulated path phase variance scales as $\sim 2N \sigma_\theta^2$ in Type~0 versus $\sim (N+1)\sigma_\theta^2$ in Type~3. Furthermore, perturbations in Type~0 rotate the singular vector coordinate frames $\mathbf{U}$ and $\mathbf{V}^\dagger$, which causes severe modal crosstalk when singular value contrast is high. In Type~3, differential unistochastic elements $M_{ij} = |a_{i+1, j}|^2 - |a_{1, j}|^2 \in [-1, 1]$ naturally bound modal leakage.
-
-Figure~\ref{fig:dim_scaling} displays the empirical scaling benchmark for $N \in \{2, 3, 4, 6, 8\}$ across three phase noise standard deviations ($\sigma_\theta = 2.0^\circ, 4.0^\circ, 6.0^\circ$):
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Panel (A) --- Matrix Fidelity vs. Dimension:} Type~3 systematically outperforms Type~0 across all dimensions and noise levels. At $\sigma_\theta = 2.0^\circ$, Type~3 sustains $\mathcal{F} > 0.95$ up to $N=8$, whereas Type~0 falls below $0.95$ for $N \ge 6$.
-    \item \textbf{Panel (B) --- Fidelity Loss Degradation $\Delta \mathcal{F} = 1 - \mathcal{F}$:} The error penalty grows with dimension for both meshes, but Type~0 suffers substantially steeper degradation. At $N=8$ and $\sigma_\theta = 6.0^\circ$, Type~0 incurs $\Delta \mathcal{F} \approx 0.22$, whereas Type~3 incurs only $\Delta \mathcal{F} \approx 0.14$ (a $36\%$ relative error reduction).
-\end{itemize}
-
-\begin{figure*}[h!]
-    \centering
-    \includegraphics[width=0.90\textwidth]{study_noise_vs_dimension.png}
-    \caption{Figure of merit scaling as a function of matrix dimension $N \in [2, 8]$ under thermal phase jitter. \textbf{(A)} Matrix correlation $\operatorname{corr}(\mathbf{T}, \mathbf{M})$ vs. dimension $N$ for $\sigma_\theta \in \{2.0^\circ, 4.0^\circ, 6.0^\circ\}$. \textbf{(B)} Fidelity degradation $\Delta \operatorname{corr} = 1 - \operatorname{corr}$ vs. $N$, demonstrating the growing scaling advantage of Type~3 over Type~0 due to reduced cascade depth.}
-    \label{fig:dim_scaling}
-\end{figure*}
-
-%-----------------------------------------------------------------------------
-% APPENDIX D: 2D TOLERANCE HEATMAPS
-%-----------------------------------------------------------------------------
-\subsection{Coupled Imperfection Dynamics: 2D Tolerance Heatmaps}
-\label{app:heatmaps}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.72\textwidth]{exp1_crossed_heatmaps.png}
-    \caption{Experiment 1: Coupled hardware imperfection dynamics for the $4 \times 4$ Type~3 mesh. \textbf{(A)} 2D contour heatmap of correlation fidelity $\mathcal{F}$ across simultaneous phase noise $\sigma_\theta \in [0, 0.2]$~rad and coupler imbalance $\epsilon \in [-0.2, 0.2]$. \textbf{(B)} Systematic wafer-level etch bias $\mu_\epsilon \in [-0.1, 0.1]$ crossed with random die-level variations $\sigma_\epsilon \in [0, 0.08]$.}
-    \label{fig:exp1}
-\end{figure*}
-
-In physical fabrication, static coupler imbalances and dynamic phase fluctuations act simultaneously. Figure~\ref{fig:exp1} maps these coupled dynamics for the $4 \times 4$ Type~3 mesh:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Simultaneous Phase Noise \& Coupler Imbalance (Fig.~\ref{fig:exp1}A):} The operational contour reveals an elliptical fidelity basin. When phase noise is minimal ($\sigma_\theta < 0.04$~rad), the mesh tolerates coupler imbalances up to $|\epsilon| \approx 0.10$ with $\mathcal{F} > 0.95$. Conversely, when phase noise exceeds $0.10$~rad ($\sim 5.7^\circ$), correlation drops below $0.90$ regardless of coupler precision.
-    \item \textbf{Systematic vs. Random Fabrication Errors (Fig.~\ref{fig:exp1}B):} Systematic wafer-level lithographic etch bias $\mu_\epsilon$ is crossed with die-level uncorrelated standard deviation $\sigma_\epsilon$. The symmetric parabolic contours demonstrate that the architecture is equally resilient to over-etching ($\mu_\epsilon > 0$) and under-etching ($\mu_\epsilon < 0$), maintaining $\mathcal{F} > 0.95$ provided random variations satisfy $\sigma_\epsilon \le 0.04$.
-\end{itemize}
-
-%-----------------------------------------------------------------------------
-% APPENDIX E: DEPTH & DAC QUANTIZATION
-%-----------------------------------------------------------------------------
-\subsection{Depth Sensitivity \& DAC Quantization Scaling}
-\label{app:depth_dac}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.70\textwidth]{exp2_depth_and_bits.png}
-    \caption{Experiment 2: Depth sensitivity and DAC quantization scaling. \textbf{(A)} Degradation rate $d\mathcal{F}/d\sigma_\theta$ vs. optical mesh depth ($N \in [2, 8]$) for Type~0 ($2N+1$) and Type~3 ($N+1$). \textbf{(B)} Mean matrix correlation vs. DAC quantization depth (4 to 12 bits) under varying thermal noise floors ($\sigma_\theta \in [0^\circ, 5^\circ]$).}
-    \label{fig:exp2}
-\end{figure*}
-
-Figure~\ref{fig:exp2}A quantifies the marginal noise sensitivity slope $\beta = |d\mathcal{F}/d\sigma_\theta|$ across matrix dimensions $N \in [2, 8]$. Because optical depth in Type~0 grows as $2N+1$, sensitivity scales steeply with slope $d\beta/dN \approx 0.18$~rad$^{-1}$. In Type~3, optical depth is restricted to $N+1$, resulting in a flattened slope $d\beta/dN \approx 0.09$~rad$^{-1}$.
-
-Figure~\ref{fig:exp2}B evaluates DAC resolution scaling under non-zero phase noise floors ($\sigma_\theta \in [0^\circ, 5^\circ]$). When the thermal noise floor is $\sigma_\theta = 2^\circ$, increasing DAC precision beyond 8 bits yields vanishing returns ($< 0.1\%$ fidelity improvement), proving that thermal noise dominates over quantization noise at 8 bits.
-
-%-----------------------------------------------------------------------------
-% APPENDIX F: POWER & OPTICAL LOSS BUDGET
-%-----------------------------------------------------------------------------
-\subsection{Phase Angle Distribution, Power Dissipation \& Optical Insertion Loss}
-\label{app:power_loss}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.70\textwidth]{exp3_power_and_loss.png}
-    \caption{Experiment 3: Physical phase distribution, electrical power dissipation, and optical insertion loss budget. \textbf{(A)} Histograms of optimal phase shifter angles $\theta \in [0, 2\pi)$ across 100 synthesized matrices. \textbf{(B)} Total optical insertion loss as a function of matrix dimension $N$ up to $N=32$, comparing Type~0 and Type~3 against the $-20$~dBm receiver limit.}
-    \label{fig:exp3}
-\end{figure*}
-
-Figure~\ref{fig:exp3}A shows that synthesized phase shifter settings span the entire $[0, 2\pi)$ range with near-uniform distribution ($\mu_\theta \approx 3.14$~rad). Assuming thermo-optic phase tuning efficiency $P_\pi = 20$~mW, total electrical heater power is $P_{\text{mesh}} = \sum_k P_\pi (\theta_k / \pi)$. For $N=4$, Type~0 consumes $643.8 \pm 42.1$~mW across 32 phase shifters, whereas Type~3 consumes only $327.2 \pm 28.6$~mW across 16 phase shifters, yielding an empirical \textbf{50.8\% electrical power reduction}.
-
-In terms of optical propagation (Figure~\ref{fig:exp3}B), total insertion loss follows:
-\begin{align}
-\text{Loss}_{\text{Type 0}}(N) &= 2 L_{\text{cpl}} + (2N + 1) L_{\text{MZI}} \\
-\text{Loss}_{\text{Type 3}}(N) &= 2 L_{\text{cpl}} + (N + 1) L_{\text{MZI}}
-\end{align}
-where $L_{\text{cpl}} = 1.5$~dB/facet and $L_{\text{MZI}} = 0.26$~dB. At $N=32$, Type~0 incurs 19.9~dB loss, reaching the $-20$~dBm receiver limit for a 0~dBm laser source. In contrast, Type~3 incurs only 11.6~dB loss, providing a \textbf{6.8$\times$ optical power transmission advantage} ($T_3/T_0$).
-
-%-----------------------------------------------------------------------------
-% APPENDIX G: IN-SITU CALIBRATION SCALING
-%-----------------------------------------------------------------------------
-\subsection{In-Situ Calibration Scaling \& Coupler Tolerance Recovery}
-\label{app:calib_scaling}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.70\textwidth]{exp4_calibration_scaling.png}
-    \caption{Experiment 4: In-situ calibration scaling and coupler tolerance recovery. \textbf{(A)} Open-loop degradation vs. closed-loop in-situ recovery across coupler splitting imbalance $\epsilon \in [0, 0.25]$. \textbf{(B)} Optical calibration measurements on chip (function evaluations) required to converge vs. matrix dimension $N$.}
-    \label{fig:exp4}
-\end{figure*}
-
-Figure~\ref{fig:exp4}A validates that in-situ chip-in-the-loop calibration completely overcomes static coupler splitting errors, maintaining $\mathcal{F} > 0.985$ up to $\epsilon = 0.25$, whereas open-loop execution degrades below $0.40$.
-
-Figure~\ref{fig:exp4}B quantifies calibration scaling vs. matrix dimension $N$. Because Type~3 optimizes over an $N^2$-dimensional rather than $2N^2$-dimensional manifold:
-\begin{itemize}[leftmargin=*]
-    \item At $N=4$: Type~3 requires 2,839 evaluations vs. 5,676 evaluations for Type~0.
-    \item At $N=6$: Type~3 requires 10,508 evaluations vs. 15,038 evaluations for Type~0.
-\end{itemize}
-Because function evaluations map directly to physical optical interrogation cycles, Type~3 substantially accelerates automated in-situ packaging and post-fabrication alignment.
-
-\begin{algorithm}[h!]
-\caption{In-Situ Chip-in-the-Loop Calibration}
-\label{alg:insitu}
-\begin{algorithmic}[1]
-\REQUIRE Target matrix $\mathbf{T}$, physical photonic chip $\mathcal{M}_{\mathrm{chip}}(\bm{\theta})$, tolerance threshold $\eta$, max iterations $k_{\mathrm{max}}$.
-\ENSURE Calibrated phase settings $\bm{\theta}^*$, scaling factor $\alpha$.
-\STATE Initialize phases $\bm{\theta}^{(0)} \leftarrow \operatorname{argmin}_{\bm{\theta}} (1 - \operatorname{corr}(\mathbf{T}, \mathbf{M}_{\mathrm{ideal}}(\bm{\theta})))$
-\STATE Measure baseline physical chip response: $\mathbf{M}_{\mathrm{chip}}^{(0)} \leftarrow \mathcal{M}_{\mathrm{chip}}(\bm{\theta}^{(0)})$
-\STATE Set iteration $k \leftarrow 0$
-\WHILE{$1 - \operatorname{corr}(\mathbf{T}, \mathbf{M}_{\mathrm{chip}}^{(k)}) > \eta$ \AND $k < k_{\mathrm{max}}$}
-    \STATE Evaluate numerical gradient $\nabla_{\bm{\theta}} \mathcal{L}$ via small phase dither on chip
-    \STATE Update $\bm{\theta}^{(k+1)} \leftarrow \text{L-BFGS-Step}(\bm{\theta}^{(k)}, \nabla_{\bm{\theta}} \mathcal{L})$
-    \STATE Measure optical differential output $\mathbf{M}_{\mathrm{chip}}^{(k+1)}$
-    \STATE $k \leftarrow k + 1$
-\ENDWHILE
-\STATE Compute optimal electrical transimpedance scaling: $\alpha \leftarrow \frac{\Tr(\mathbf{T}^T \mathbf{M}_{\mathrm{chip}}^*)}{\|\mathbf{M}_{\mathrm{chip}}^*\|_F^2}$
-\RETURN $\bm{\theta}^* \leftarrow \bm{\theta}^{(k)}$, $\alpha$
-\end{algorithmic}
-\end{algorithm}
-
-%-----------------------------------------------------------------------------
-% APPENDIX H: IRIS CLASSIFICATION
-%-----------------------------------------------------------------------------
-\subsection{Machine Learning Benchmark: Iris Classification}
-\label{app:iris}
-
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.70\textwidth]{exp5_iris_task_accuracy.png}
-    \caption{Experiment 5: Machine learning task validation on the Iris classification benchmark. \textbf{(A)} Test classification accuracy vs. phase noise standard deviation $\sigma_\theta$ for Type~0 vs. Type~3, compared with the electronic baseline (91.1\%) and random chance (33.3\%). \textbf{(B)} Dual-axis tracking of classification accuracy and matrix correlation $\operatorname{corr}(\mathbf{T}, \mathbf{M})$ vs. $\sigma_\theta$, demonstrating the ``Accuracy Cliff''.}
-    \label{fig:exp5}
-\end{figure*}
-
-To connect abstract correlation fidelity to application-level performance, we trained an electronic linear classifier on the Iris dataset (4 features, 3 classes), achieving $91.1\%$ test accuracy. The weight matrix was compiled onto $4 \times 4$ Type~0 and Type~3 meshes. Calibrating the electronic TIA gain $\alpha$, both optical meshes achieved high test accuracy matching the electronic baseline.
-
-Figure~\ref{fig:exp5}A and \ref{fig:exp5}B reveal the ``Accuracy Cliff'': classification accuracy remains remarkably resilient for mild phase noise ($\sigma_\theta \le 4^\circ$), even while matrix correlation decreases steadily. Beyond $5^\circ$, accuracy drops toward chance level ($33.3\%$). This demonstrates that optical neural inference tolerates moderate hardware imperfections provided that $\operatorname{corr}(\mathbf{T}, \mathbf{M}) \ge 0.80$, with Type~3 exhibiting comparable operational robustness to coherent meshes while halving the hardware complexity.
-
-%-----------------------------------------------------------------------------
-% APPENDIX I: EXTENDED HARDWARE TOLERANCE EVALUATION
-%-----------------------------------------------------------------------------
-\subsection{Extended Fabrication Tolerances, In-Situ Calibration \& DAC Precision}
-\label{app:tolerances}
-
-Figure~\ref{fig:tolerance_comprehensive} provides the unified tolerance summary across static and dynamic hardware non-idealities:
-\begin{itemize}[leftmargin=*]
-    \item \textbf{Phase Jitter Resilience (Fig.~\ref{fig:tolerance_comprehensive}A \& D):} Monte Carlo evaluation of internal thermal jitter reveals graceful degradation up to $\sigma_\theta \approx 6^\circ$. Comparing Type~0 and Type~3 confirms that the reduced cascade depth of Type~3 ($N+1 = 5$ vs. $2N+1 = 9$) yields superior phase stability.
-    \item \textbf{Coupler Imbalance \& In-Situ Tuning (Fig.~\ref{fig:tolerance_comprehensive}B):} Directional couplers with splitting ratio imbalance $\epsilon \in [-0.2, 0.2]$ cause open-loop correlation to drop to $0.86$. Deploying the chip-in-the-loop tuning described in Algorithm~\ref{alg:insitu} allows the optimizer to adjust phase shifters to absorb coupler defects without explicit knowledge of individual $\epsilon_k$, fully restoring correlation $> 0.995$.
-    \item \textbf{DAC Quantization (Fig.~\ref{fig:tolerance_comprehensive}C):} Sweeping DAC bit resolution from $4$ to $16$ bits demonstrates that an 8-bit DAC achieves $\mathcal{F} = 0.994$, reaching performance indistinguishable from continuous 64-bit floating-point control.
-\end{itemize}
-
-\begin{figure*}[h!]
-    \centering
-    \includegraphics[width=0.88\textwidth]{tolerance_analysis.png}
-    \caption{Comprehensive hardware tolerance evaluation of the $4 \times 4$ MZI mesh. \textbf{(A)} Phase noise sensitivity under thermal jitter $\sigma_\theta$. \textbf{(B)} Correlation fidelity vs. directional coupler splitting imbalance $\epsilon \in [-0.2, 0.2]$: open-loop execution (red) degrades to $0.86$, while in-situ calibration (green) restores fidelity $> 0.995$. \textbf{(C)} Matrix correlation as a function of DAC quantization resolution (4--16 bits), revealing saturation above 8 bits. \textbf{(D)} Head-to-head comparison between Type~0 (Coherent SVD) and Type~3 (Simplified unistochastic mesh).}
-    \label{fig:tolerance_comprehensive}
-\end{figure*}
-
-%-----------------------------------------------------------------------------
-% APPENDIX J: FFTUNITARY TOPOLOGY
-%-----------------------------------------------------------------------------
-\subsection{Topology Formulation of FFTUnitary (Butterfly)}
-\label{app:fftunitary}
-
-The FFTUnitary mesh \cite{tian2022} is parameterized for dimensions $N = 2^k$ ($k \in \mathbb{N}$). The mesh consists of $k = \log_2 N$ stages. In stage $s \in \{0, 1, \dots, k-1\}$, MZI couplers connect modes with stride $2^s$:
-\begin{equation}
-(r_1, r_2) = (g + j, \; g + j + 2^s), \quad j \in \{0, \dots, 2^s - 1\}, \quad g \in \{0, 2^{s+1}, \dots, N - 2^{s+1}\}
-\end{equation}
-For $N=4$, stage $s=0$ couples adjacent modes $(0,1)$ and $(2,3)$, while stage $s=1$ couples distant modes $(0,2)$ and $(1,3)$ via low-loss waveguide crossovers. The total number of MZIs is strictly $0.5 N \log_2 N$, achieving the absolute theoretical lower bound on optical depth for complete port interactivity ($O(\log_2 N)$). For deep linear expressivity, multiple FFTUnitary blocks can be cascaded ($L$ stacks), offering a favorable trade-off between optical loss and matrix fitting capacity.
 
 \end{document}

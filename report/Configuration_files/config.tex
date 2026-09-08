@@ -5,11 +5,11 @@
 \definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
 
 % Table struts for padding
-\newcommand\T{\rule{0pt}{2.6ex}}
-\newcommand\B{\rule[-1.2ex]{0pt}{0pt}}
+\newcommand\T{\rule{0pt}{2.2ex}}
+\newcommand\B{\rule[-0.8ex]{0pt}{0pt}}
 
-% Geometry settings
-\usepackage[a4paper, top=1.8cm, bottom=1.8cm, left=1.8cm, right=1.8cm, columnsep=0.65cm]{geometry}
+% Geometry settings (compact 2-page layout)
+\usepackage[a4paper, top=1.40cm, bottom=1.40cm, left=1.40cm, right=1.40cm, columnsep=0.55cm]{geometry}
 
 % Headers and footers
 \pagestyle{fancy}
@@ -23,29 +23,29 @@
 % Format section titles with PoliMi Blue
 \titleformat{\section}
   {\color{bluePoli}\normalfont\normalsize\bfseries}
-  {\thesection.}{0.4em}{}
+  {\thesection.}{0.35em}{}
 \titleformat{\subsection}
   {\color{bluePoli}\normalfont\small\bfseries}
-  {\thesubsection.}{0.4em}{}
+  {\thesubsection.}{0.35em}{}
 \titleformat{\subsubsection}
   {\color{bluePoli}\normalfont\footnotesize\bfseries}
-  {\thesubsubsection.}{0.4em}{}
+  {\thesubsubsection.}{0.35em}{}
 
-\titlespacing*{\section}{0pt}{5pt plus 1pt minus 1pt}{2pt plus 1pt minus 1pt}
-\titlespacing*{\subsection}{0pt}{4pt plus 1pt minus 1pt}{1.5pt plus 1pt minus 1pt}
-\titlespacing*{\subsubsection}{0pt}{3pt plus 1pt minus 1pt}{1.5pt plus 1pt minus 1pt}
+\titlespacing*{\section}{0pt}{3.5pt plus 1pt minus 1pt}{1.2pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{2.5pt plus 1pt minus 1pt}{1.0pt plus 1pt minus 1pt}
+\titlespacing*{\subsubsection}{0pt}{2.0pt plus 1pt minus 1pt}{1.0pt plus 1pt minus 1pt}
 
 % Caption styling
-\captionsetup{labelfont={bf,color=bluePoli},font=small,skip=2pt}
+\captionsetup{labelfont={bf,color=bluePoli},font=scriptsize,skip=1pt}
 
 % Lists spacing
 \setlist{noitemsep, topsep=1pt, parsep=0pt, partopsep=0pt}
 
 % Math display spacing
-\setlength{\abovedisplayskip}{2pt plus 1pt}
-\setlength{\belowdisplayskip}{2pt plus 1pt}
-\setlength{\abovedisplayshortskip}{1pt plus 1pt}
-\setlength{\belowdisplayshortskip}{1pt plus 1pt}
+\setlength{\abovedisplayskip}{1.5pt plus 0.5pt}
+\setlength{\belowdisplayskip}{1.5pt plus 0.5pt}
+\setlength{\abovedisplayshortskip}{0.5pt plus 0.5pt}
+\setlength{\belowdisplayshortskip}{0.5pt plus 0.5pt}
 
 % Bibliography compact styling
 \setlength{\bibsep}{0pt}
