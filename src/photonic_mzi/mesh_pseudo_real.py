@@ -1,46 +1,9 @@
 """
-Pseudo-Real-Valued Optical Matrix Mesh
-======================================
-Implements the Pseudo-Real MZI mesh architectures proposed by Ye Tian et al. (2022)
-and referenced in Bo Wu et al. (Intelligent Computing 2023, Ref. [19] & Table 1).
+Pseudo-Real-Valued Optical Matrix Mesh.
 
-Reference:
-- Ye Tian et al., "Scalable and compact photonic neural chip with low
-  learning-capability-loss", Nanophotonics 2022; 11(2): 329-344.
-  DOI: 10.1515/nanoph-2021-0521
-- Bo Wu et al., "Real-Valued Optical Matrix Computing with Simplified MZI Mesh",
-  Intelligent Computing 2023; 2: 0047 (Ref. [19] & Table 1).
-
-Supported Unitary Topologies:
------------------------------
-1. "grid" / "gridunitary" (Clements Rectangular Mesh, universal):
-   - Optical depth: N
-   - MZIs: N(N - 1) / 2
-   - Phase shifters: Exactly N^2 (2 * num_mzis + N output phases)
-   - Universal expressivity over U(N).
-
-2. "p-grid" / "pgrid" / "p-gridunitary" (Partial/Pruned Clements Mesh, nonuniversal):
-   - Optical depth: N - 1 (last column/stage omitted)
-   - MZIs: N(N - 1) / 2 - floor((N - 1) / 2)  (for N=4: 5 MZIs instead of 6)
-   - Phase shifters: 2 * num_mzis + N (for N=4: 14 params instead of 16)
-   - Lower insertion loss, shallower depth, highly expressive for pseudo-real matrices.
-
-3. "fft" / "fftunitary" (Cooley-Tukey Butterfly Mesh, nonuniversal):
-   - Requires N to be a power of 2 (N = 2, 4, 8, 16, ...).
-   - Optical depth: log2(N)
-   - MZIs: 0.5 * N * log2(N)  (for N=4: 4 MZIs; for N=8: 12 MZIs)
-   - Phase shifters: N * log2(N) + N (for N=4: 12 params; for N=8: 32 params)
-   - Minimal MZI count allowing all input modes to interact with all output modes.
-
-4. "stacked-fft" / "stacked_fft" (Stacked Butterfly Mesh):
-   - Stacks K FFTUnitary stages end-to-end (depth K * log2(N)).
-
-Detection:
-----------
-Coherent in-phase homodyne detection with an optical reference (Local Oscillator):
-    y = Re(E_out) = Re(U x) = Re(U) x  for real input vector x in R^N.
-Optional local oscillator phase drift:
-    M_actual = Re(U * exp(-1j * lo_drift)).
+Synthesizes real-valued transformations via M = Re(U) using coherent in-phase
+homodyne detection. Supports Grid, P-Grid, FFT, and Stacked-FFT topologies.
+Reference: Ye Tian et al. (Nanophotonics 2022); Bo Wu et al. (Intelligent Computing 2023).
 """
 
 from typing import Tuple, Union, Sequence, Optional, Dict, Any, List
@@ -79,7 +42,6 @@ class PseudoRealMZIMesh:
             raise ValueError(f"Size N must be >= 2, got {size}")
 
         self.N = size
-        self.topology_raw = topology
         self.topology = topology.lower().replace("_", "-")
         self.num_stacks = max(1, int(num_stacks))
         self.detection = "coherent"
@@ -108,70 +70,39 @@ class PseudoRealMZIMesh:
         and returns (layout, optical_depth).
         """
         layout: List[Tuple[int, int, int]] = []
-        top = self.topology
 
-        if top in ("grid", "gridunitary", "clements", "universal"):
-            depth = self.N
+        if self.topology in ("grid", "p-grid"):
+            depth = self.N if self.topology == "grid" else max(1, self.N - 1)
             for col in range(depth):
                 start_row = col % 2
                 for r in range(start_row, self.N - 1, 2):
                     layout.append((col, r, r + 1))
             return layout, depth
 
-        elif top in ("p-grid", "pgrid", "p-gridunitary", "pgridunitary", "pruned-grid"):
-            # Partial-GridUnitary: removes the last stage (col = N - 1) of the Clements grid
-            depth = max(1, self.N - 1)
-            for col in range(depth):
-                start_row = col % 2
-                for r in range(start_row, self.N - 1, 2):
-                    layout.append((col, r, r + 1))
-            return layout, depth
-
-        elif top in ("fft", "fftunitary", "butterfly", "cooley-tukey"):
-            # Check power of 2
+        if self.topology in ("fft", "stacked-fft"):
             if (self.N & (self.N - 1)) != 0:
                 raise ValueError(
-                    f"FFTUnitary topology requires N to be a power of 2 (e.g. 2, 4, 8, 16, 32). "
+                    f"FFT topology requires N to be a power of 2 (e.g. 2, 4, 8, 16). "
                     f"Got N = {self.N}."
                 )
             k = int(np.log2(self.N))
-            depth = k
-            for s in range(k):
-                stride = 2 ** s
-                group_size = 2 * stride
-                for g in range(0, self.N, group_size):
-                    for j in range(stride):
-                        r1 = g + j
-                        r2 = g + j + stride
-                        layout.append((s, r1, r2))
-            return layout, depth
-
-        elif top in ("stacked-fft", "stacked-fftunitary", "stackedfft"):
-            if (self.N & (self.N - 1)) != 0:
-                raise ValueError(
-                    f"Stacked-FFTUnitary requires N to be a power of 2 (e.g. 2, 4, 8, 16). "
-                    f"Got N = {self.N}."
-                )
-            k = int(np.log2(self.N))
-            depth = self.num_stacks * k
+            num_stacks = 1 if self.topology == "fft" else self.num_stacks
+            depth = num_stacks * k
             current_stage = 0
-            for _ in range(self.num_stacks):
+            for _ in range(num_stacks):
                 for s in range(k):
                     stride = 2 ** s
                     group_size = 2 * stride
                     for g in range(0, self.N, group_size):
                         for j in range(stride):
-                            r1 = g + j
-                            r2 = g + j + stride
-                            layout.append((current_stage, r1, r2))
+                            layout.append((current_stage, g + j, g + j + stride))
                     current_stage += 1
             return layout, depth
 
-        else:
-            raise ValueError(
-                f"Unsupported topology: '{self.topology_raw}'. "
-                f"Supported: 'grid', 'p-grid', 'fft', 'stacked-fft'."
-            )
+        raise ValueError(
+            f"Unsupported topology: '{self.topology_raw}'. "
+            f"Supported: 'grid', 'p-grid', 'fft', 'stacked-fft'."
+        )
 
     def unpack_phases(self, thetas: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """

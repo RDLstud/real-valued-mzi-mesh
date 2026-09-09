@@ -51,9 +51,9 @@ def run_all_topologies_comparison(
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    # -------------------------------------------------------------------------
-    # PART 1: Expressivity (Signed vs Positive Target Matrices)
-    # -------------------------------------------------------------------------
+    
+    # Expressivity (Signed vs Positive Target Matrices)
+   
     print("\n[1/4] Evaluating Expressivity on Positive vs. Signed Real Targets...")
     T_pos = rng.uniform(0.1, 0.9, size=(N, N))
     T_signed = rng.uniform(-0.5, 0.5, size=(N, N))
@@ -148,9 +148,9 @@ def run_all_topologies_comparison(
         M3 = m3.forward(f3_sgn["thetas"])
         lo_corr_t3.append(figure_of_merit_corr(T_signed, M3))
 
-    # -------------------------------------------------------------------------
-    # PART 3: Phase Noise Tolerance Sweep (Signed Architectures)
-    # -------------------------------------------------------------------------
+    
+    # Phase Noise Tolerance Sweep (Signed Architectures)
+  
     print("\n[3/4] Sweeping Phase Jitter Noise across Signed Architectures...")
     noise_deg_sweep = np.linspace(0.0, 10.0, 9)
     noise_rad_sweep = np.deg2rad(noise_deg_sweep)
@@ -184,9 +184,9 @@ def run_all_topologies_comparison(
         noise_corr_t3.append(np.mean(c3_list))
         noise_corr_pseudo.append(np.mean(cp_list))
 
-    # -------------------------------------------------------------------------
-    # PART 4: Resource Footprint & Hardware Properties
-    # -------------------------------------------------------------------------
+
+    #  Resource Footprint & Hardware Properties
+
     print("\n[4/4] Generating Multi-Panel Publication Figure...")
     fig = plt.figure(figsize=(16, 12), dpi=300)
 

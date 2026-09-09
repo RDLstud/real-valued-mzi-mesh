@@ -122,9 +122,7 @@ def run_dac_and_power_study(
     print(f"  Type 3: Corr={mean_c3[idx_8]:.4f}, Driver Power={power_t3[idx_8]:.1f} mW")
     print(f"  FFT:    Corr={mean_cff[idx_8]:.4f}, Driver Power={power_fft[idx_8]:.1f} mW")
 
-    # =========================================================================
-    # PLOTTING: Minimal Single-Panel Figure
-    # =========================================================================
+
     fig, ax = plt.subplots(figsize=(7.0, 5.0), dpi=300)
 
     ax.plot(bits_arr, mean_c0, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0")

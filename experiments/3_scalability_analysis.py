@@ -101,9 +101,8 @@ def run_scalability_analysis(
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    # -------------------------------------------------------------------------
     # PART A: Optical Insertion Loss Scaling (N = 2 to 32)
-    # -------------------------------------------------------------------------
+   
     dims = np.array([2, 4, 8, 16, 32])
     l_cpl = 1.5  # dB per facet
     l_mzi = 0.26  # dB per MZI stage
@@ -117,9 +116,9 @@ def run_scalability_analysis(
     loss_t3 = 2 * l_cpl + depth_t3 * l_mzi
     loss_fft = 2 * l_cpl + depth_fft * l_mzi
 
-    # -------------------------------------------------------------------------
-    # PART B & C: Phase Noise & Optimization Scaling (N = 2, 4, 8, 16, 32)
-    # -------------------------------------------------------------------------
+  
+    # PART B & C: Phase Noise & Optimization Scaling 
+ 
     sigma_noise_deg = 3.0
     sigma_noise_rad = np.deg2rad(sigma_noise_deg)
 
@@ -239,15 +238,13 @@ def run_scalability_analysis(
             f"  N={N} | Mean Evals: T0={opt_evals_t0[-1]:.0f}, T3={opt_evals_t3[-1]:.0f}, FFT={opt_evals_fft[-1]:.0f}"
         )
 
-    # =========================================================================
-    # PLOTTING: Minimal 3-Panel Publication Figure
-    # =========================================================================
+    
     print("\nGenerating Minimal 3-Panel Scalability Figure...")
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.8), dpi=300)
 
-    # -------------------------------------------------------------------------
+   
     # Panel (A): Optical Loss vs. N
-    # -------------------------------------------------------------------------
+   
     ax1.plot(dims, loss_t0, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0")
     ax1.plot(dims, loss_t3, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3")
     ax1.plot(
@@ -264,9 +261,8 @@ def run_scalability_analysis(
     ax1.grid(True, linestyle=":", alpha=0.6)
     ax1.legend(loc="upper left", framealpha=0.92, fontsize=10)
 
-    # -------------------------------------------------------------------------
     # Panel (B): Noise Sensitivity vs. Dimension N
-    # -------------------------------------------------------------------------
+ 
     ax2.plot(
         dims, corr_noise_t0, "s--", color="#ff7f0e", lw=2.3, ms=7.5, label="Type 0"
     )
