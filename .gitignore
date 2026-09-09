@@ -7,6 +7,7 @@ __pycache__/
 *$py.class
 .pytest_cache/
 rubbish/
+paper/
 
 # Generated Artifacts & Plot Output Images
 *.png
