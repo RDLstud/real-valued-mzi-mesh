@@ -450,6 +450,7 @@
             \item \textbf{FFTUnitary:}
             lowest loss ($5.6$ dB) thanks to
             $\mathcal{O}(\log_2 N)$ depth.
+            \item The noise effect is significant for $N \ge 16$.
         \end{itemize}
     \end{block}
 
@@ -535,7 +536,7 @@
             \item \textbf{8-bit DACs} are sufficient;
             higher resolution gives little benefit.
             \item Incoherent architectures eliminate \textbf{LO phase sensitivity}.
-            \item In a classification task, accuracy may drop less then the matrix correlation.
+            \item In a classification task, the drop in accuracy may be less than the drop in matrix correlation.
         \end{itemize}
     \end{block}
     \column{0.48\textwidth}
