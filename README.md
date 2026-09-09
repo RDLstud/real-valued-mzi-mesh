@@ -2,58 +2,67 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-18%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-38%20passed-brightgreen.svg)](tests/)
 [![Paper DOI](https://img.shields.io/badge/DOI-10.34133%2Ficomputing.0047-orange.svg)](https://doi.org/10.34133/icomputing.0047)
 
 An open-source Python simulation framework and physical modeling toolkit for **Real-Valued Optical Matrix Computing** using simplified Mach-Zehnder Interferometer (MZI) meshes.
 
-This repository implements, benchmarks, and reproduces the architecture and numerical methods proposed by **Bo Wu et al.** in *Intelligent Computing* (2023):  
-> **"Real-Valued Optical Matrix Computing with Simplified MZI Mesh"**  
-> *Intell. Comput.* 2023; 2: Article 0047. DOI: [10.34133/icomputing.0047](https://doi.org/10.34133/icomputing.0047)
+This repository implements, benchmarks, and analyzes the photonic architectures proposed by:
+* **Bo Wu et al.**, *"Real-Valued Optical Matrix Computing with Simplified MZI Mesh"*, **Intelligent Computing** (2023); 2: Article 0047. DOI: [10.34133/icomputing.0047](https://doi.org/10.34133/icomputing.0047)
+* **Ye Tian et al.**, *"Scalable and compact photonic neural chip with low learning-capability-loss"*, **Nanophotonics** (2022); 11(2): 329–344. DOI: [10.1515/nanoph-2021-0521](https://doi.org/10.1515/nanoph-2021-0521)
 
 ---
 
-## Executive Summary & Key Innovations
+## Executive Summary & Architectural Paradigms
 
-Conventional integrated optical matrix multipliers (e.g., Clements or Reck designs) are designed for **complex-valued** operations $\mathbb{C}^{N \times N}$. They require $2N^2$ thermo-optic phase shifters, complex heterodyne coherent detection, and an optical depth of $2N+1$ layers.
+Conventional integrated optical matrix multipliers (e.g., Clements or Reck unitary meshes) are inherently designed for **complex-valued** linear operations $\mathbb{C}^{N \times N}$. As a result, when applied to standard Artificial Neural Networks (ANNs) and real-valued linear algebra problems ($\mathbb{R}^{N \times N}$ with $N^2$ degrees of freedom), they suffer from significant hardware redundancies:
+* $2N^2$ active phase shifters (double the required degrees of freedom).
+* Deep optical layouts (depth $2N + 1$).
+* Vulnerability to carrier phase jitter and thermal drift on the coherent Local Oscillator (LO) reference arm.
 
-However, modern Artificial Neural Networks (ANNs) and linear algebra solvers operate primarily on **real-valued** matrices $\mathbb{R}^{N \times N}$ with only $N^2$ degrees of freedom (DOFs).
+This framework models and benchmarks the five primary MZI mesh architectures:
 
-This library implements the four evolutionary MZI mesh paradigms described in the paper:
-
-1. **Type 0 (Conventional Complex SVD)**: Uses $2N^2$ phase shifters and coherent phase/amplitude detection.
-2. **Type 1 (Incoherent Positive Real)**: Removes redundant outer phase shifters $\phi$, reducing parameters to $N^2$ for non-negative real matrices ($M_{ij} \ge 0$).
-3. **Type 2 (Incoherent Signed Real SVD)**: Adds an excess optical reference channel to enable signed real matrices ($\pm$) via differential photocurrent subtraction.
-4. **Type 3 (Proposed Simplified Signed Real)**: Eliminates SVD decomposition, replacing it with a single $(N+1) \times (N+1)$ unitary mesh. Reduces optical depth from $2N+1$ down to **$N+1$** (halving chip footprint, insertion loss, and latency) while maintaining the $N^2$ energy floor.
+1. **Type 0 (Conventional Complex SVD)**: SVD-based design ($M = U \Sigma V^\dagger$) requiring two Clements unitary meshes ($2N^2$ phases, depth $2N+1$) and coherent homodyne detection with an optical Local Oscillator.
+2. **Type 1 (Incoherent Positive Real)**: Removes outer phase shifters $\phi$, achieving $N^2$ parameters and depth $2N+1$. Operates on direct optical intensity ($|E|^2 \ge 0$), making it unable to synthesize negative matrix elements.
+3. **Type 2 (Incoherent Subtractive Real SVD)**: Uses $N^2$ phases and depth $2N+1$. Adds an excess optical reference waveguide (port 0) to synthesize signed real elements via balanced differential photocurrent subtraction.
+4. **Type 3 (Proposed Simplified Signed Real)**: Replaces SVD decomposition with a single $(N+1) \times (N+1)$ unistochastic mesh. **Halves the optical depth from $2N+1$ down to $N+1$** (reducing insertion loss, chip footprint, and propagation latency) with $N^2$ phase shifters and balanced photodetection—eliminating the need for a coherent optical Local Oscillator.
+5. **Pseudo-Real (Coherent Homodyne In-Phase)**: Synthesizes real matrices as $M = \mathrm{Re}(U)$ via in-phase coherent homodyne detection with an optical reference arm. Supports **Clements Grid** ($N^2$ phases, depth $N$), **Pruned Grid / P-Grid** (depth $N-1$), and **Cooley-Tukey FFT Butterfly** ($O(N \log_2 N)$ phases, depth $\log_2 N$).
 
 ---
 
 ## Comparative Architecture Overview
 
-| Matrix Architecture | Domain | Phase Shifters | Optical Depth | Photodetectors | Coherent Reference Path Needed? |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ + Mixers | **Yes** |
-| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | No |
-| **Type 2 (Subtractive Real)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | No |
-| **Type 3 (Proposed Simplified)** | $\mathbb{R}^{N \times N}$ | **$N^2$ (Floor)** | **$N + 1$ (Halved)** | **$N + 1$** | **No** |
+| Architecture | Domain | Phase Shifters | Optical Depth | Detectors | Detection Scheme | LO Reference Arm |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ (I/Q) | Coherent Homodyne | **Required** |
+| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | Incoherent Direct Intensity | **None** |
+| **Type 2 (Subtractive SVD)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | Balanced Photodetection | **None** |
+| **Type 3 (Simplified Real)** | $\mathbb{R}^{N \times N}$ | **$N^2$** | **$N + 1$** | **$N + 1$** | Balanced Photodetection | **None** |
+| **Pseudo-Real (Grid)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $N$ | $N$ | In-Phase Homodyne | **Required** |
+| **Pseudo-Real (FFT Butterfly)** | $\mathbb{R}^{N \times N}$ | $N \log_2 N + N$ | $\log_2 N$ | $N$ | In-Phase Homodyne | **Required** |
 
 ---
 
-## Mathematical Physics & Equations
+## Mathematical Physics
 
-### Single MZI Unit Transfer Matrix
-For a 2x2 MZI unit with internal phase shift $\theta$, optical loss $\alpha \in (0, 1]$, and coupler power imbalance $\epsilon \in (-0.5, 0.5)$:
-$$R_{\text{MZI}}(\theta) = B(\epsilon) \begin{pmatrix} \sqrt{\alpha} e^{i\theta} & 0 \\ 0 & \sqrt{\alpha} \end{pmatrix} B(\epsilon)$$
-where the directional coupler matrix is:
+### 1. 2x2 MZI Transfer Matrix
+For an MZI unit with internal phase shift $\theta$, external phase shift $\phi$, optical power transmission $\alpha \in (0, 1]$, and directional coupler splitting imbalance $\epsilon \in (-1, 1)$:
+$$T_{\text{MZI}}(\theta, \phi) = \begin{pmatrix} e^{i\phi} & 0 \\ 0 & 1 \end{pmatrix} B(\epsilon) \begin{pmatrix} \sqrt{\alpha} e^{i\theta} & 0 \\ 0 & \sqrt{\alpha} \end{pmatrix} B(\epsilon)$$
+where the non-ideal directional coupler matrix is:
 $$B(\epsilon) = \begin{pmatrix} \sqrt{\frac{1-\epsilon}{2}} & i\sqrt{\frac{1+\epsilon}{2}} \\ i\sqrt{\frac{1+\epsilon}{2}} & \sqrt{\frac{1-\epsilon}{2}} \end{pmatrix}$$
 
-### Type 3 Differential Power Subtraction
-Let $M_{\text{coherent}} \in \mathbb{C}^{(N+1) \times (N+1)}$ be the complex field transmission matrix of the $(N+1) \times (N+1)$ MZI mesh across $N+1$ columns. Output port 0 serves as the reference channel. The resulting $N \times N$ real matrix $M_{\text{type3}}$ is:
-$$(M_{\text{type3}})_{ij} = |a_{i+1, j}|^2 - |a_{1, j}|^2, \quad \text{for } i, j \in \{1, \dots, N\}$$
+### 2. Type 3 Balanced Optical Power Subtraction
+Let $M_{\text{coherent}} \in \mathbb{C}^{(N+1) \times (N+1)}$ be the optical field transmission matrix across $N+1$ stages. Using port 0 as the optical reference path:
+$$(M_{\text{type3}})_{ij} = |a_{i+1, j}|^2 - |a_{0, j}|^2, \quad i, j \in \{0, \dots, N-1\}$$
 
-### Optimization Metric (Figure of Merit)
-Target matrix fitting evaluates cosine similarity across rows and columns (Eq. 3 of paper):
-$$\text{corr}(T, M) = \frac{\sum_{i=1}^N \cos(\mathbf{T}_{x,i}, \mathbf{M}_{x,i}) + \sum_{i=1}^N \cos(\mathbf{T}_{y,i}, \mathbf{M}_{y,i})}{2N}$$
+### 3. Pseudo-Real Matrix Extraction & LO Phase Drift
+For an $N \times N$ unitary matrix $U$ under homodyne detection with an optical Local Oscillator with phase drift $\Delta\phi_{\text{LO}}$:
+$$M = \mathrm{Re}\left( U \cdot e^{-i \Delta\phi_{\text{LO}}} \right)$$
+
+### 4. Target Matrix Optimization Metric (Figure of Merit)
+Phase shifters are tuned to target matrix $T$ by maximizing row-wise and column-wise cosine similarity (Eq. 3 of Wu et al.):
+$$\mathrm{corr}(T, M) = \frac{1}{2N} \left( \sum_{i=1}^N \cos(\mathbf{T}_{x,i}, \mathbf{M}_{x,i}) + \sum_{i=1}^N \cos(\mathbf{T}_{y,i}, \mathbf{M}_{y,i}) \right)$$
+$$\mathcal{L}(\boldsymbol{\theta}) = 1.0 - \mathrm{corr}(T, M(\boldsymbol{\theta}))$$
 
 ---
 
@@ -61,34 +70,45 @@ $$\text{corr}(T, M) = \frac{\sum_{i=1}^N \cos(\mathbf{T}_{x,i}, \mathbf{M}_{x,i}
 
 ```
 photonic/
-├── src/photonic_mzi/               # Core Python package
-│   ├── __init__.py                 # Package exports
-│   ├── mzi_unit.py                 # 2x2 & NxN generalized MZI transfer matrices
-│   ├── mesh_type0.py               # Type 0 complex SVD mesh
-│   ├── mesh_type1.py               # Type 1 positive incoherent mesh
-│   ├── mesh_type2.py               # Type 2 subtractive real mesh
-│   ├── mesh_type3.py               # Type 3 proposed simplified real mesh (Depth N+1)
-│   └── optimizer.py                # Figure of Merit corr(T,M), PSO, & SciPy fitting
-├── tests/                          # PyTest suite (12 unit tests)
+├── src/photonic_mzi/               # Core Python library
+│   ├── __init__.py                 # Library exports
+│   ├── mzi_unit.py                 # 2x2 & NxN directional coupler and MZI transfer matrices
+│   ├── mesh_type0.py               # Type 0: Coherent SVD mesh
+│   ├── mesh_type1.py               # Type 1: Incoherent positive real mesh
+│   ├── mesh_type2.py               # Type 2: Incoherent subtractive real mesh
+│   ├── mesh_type3.py               # Type 3: Proposed simplified real mesh (Depth N+1)
+│   ├── mesh_pseudo_real.py         # Pseudo-Real mesh: Grid, P-Grid, FFT, & Stacked-FFT
+│   ├── optimizer.py                # Figure of merit corr(T, M), L-BFGS-B, and PSO
+│   └── tolerance/                  # Physical tolerance & imperfection modeling
+│       ├── noise.py                # Phase jitter, DAC quantization, LO drift
+│       ├── benchmark.py            # Systematic noise sweeps across architectures
+│       ├── calibration.py          # In-situ phase tuning & error compensation
+│       └── sweeps.py               # Tolerance grid-sweep utilities
+├── experiments/                    # Dedicated benchmark & study scripts
+│   ├── 1_all_topologies_comparison.py     # Head-to-head comparison across all topologies
+│   ├── 2_dac_and_power_study.py           # DAC resolution (4-12 bit) and CMOS driver power
+│   ├── 3_scalability_analysis.py          # Optical loss & noise degradation vs dimension N
+│   ├── 4_lo_drift_study.py                # Local Oscillator (LO) drift & jitter sensitivity
+│   ├── 5_iris_task_accuracy.py            # ONN Iris classification accuracy under noise
+│   └── 6_hardware_imperfections_study.py  # Coupler imbalance & loss tolerance + in-situ ONN
+├── tests/                          # Automated PyTest suite (38 unit & integration tests)
 │   ├── test_mzi_unit.py
 │   ├── test_mesh_types.py
-│   └── test_optimizer.py
-├── examples/                       # Runnable scripts & demonstrations
-│   ├── demo_matrices.py            # Overview demo of Types 0-3
-│   ├── interactive_test.py         # CLI test bench
-│   └── run_matrix_simulations.py   # Batch simulation runner & histogram generator
-├── paper/                          # Research paper reference
-├── analysis_coherent_vs_incoherent.md # Comprehensive comparative report
-├── requirements.txt                # Dependencies
+│   ├── test_mesh_pseudo_real.py
+│   ├── test_optimizer.py
+│   └── test_tolerance.py
+├── report/                         # LaTeX scientific report & high-res images
+├── presentation/                   # LaTeX Beamer presentation & slides
+├── requirements.txt                # Python dependencies
 └── LICENSE                         # MIT License
 ```
 
 ---
 
-## Installation & Environment Setup
+## Installation & Setup
 
 ### Prerequisites
-* Python 3.9+
+* Python 3.9, 3.10, 3.11, or 3.12
 
 ### Setup
 ```bash
@@ -96,7 +116,7 @@ photonic/
 git clone https://github.com/RDLstud/real-valued-mzi-mesh.git
 cd real-valued-mzi-mesh
 
-# Create and activate virtual environment
+# Create and activate a virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
 
@@ -106,38 +126,61 @@ pip install -r requirements.txt
 
 ---
 
-## Testing & Reproducing Simulations
+## Running Unit Tests
 
-### 1. Run Unit Test Suite
-```bash
-pytest tests/ -v
-```
-
-### 2. Run Matrix Types Demonstration
-```bash
-python examples/demo_matrices.py
-```
-
-### 3. Run Batch Fitting Simulations (Reproduces Paper Fig. 2B & 5A)
-```bash
-python examples/run_matrix_simulations.py
-```
-
-### 4. Run Hardware Tolerance & Noise Benchmark Suite
-Run the individual dedicated physical experiments:
+Run the complete test suite (38 unit tests covering all mesh classes, unitary properties, tolerances, and optimizers):
 
 ```bash
-python examples/tolerance/1_phase_noise.py         # Test A: Jitter termico & Monte Carlo (Type 3 vs Type 0)
-python examples/tolerance/2_coupler_imbalance.py   # Test B: Imperfezione dei coupler & In-situ tuning (Fig. 5A)
-python examples/tolerance/3_dac_quantization.py    # Test C: Risoluzione in bit dei DAC (4-16 bit)
-python examples/tolerance/4_type0_vs_type3.py      # Test D: Confronto architetturale Type 0 vs Type 3
+PYTHONPATH=src pytest tests/ -v
 ```
 
 ---
 
-## Citation
+## Experiments & Benchmarks
 
-If you find this repository useful in your research, please cite the original paper:
+Each script in the [`experiments/`](experiments/) directory is self-contained and generates publication-quality figures saved into `report/Images/` and `presentation/images/`:
+
+### 1. Unified Benchmark: All Topologies
+Evaluates expressivity on signed vs. positive matrices, LO drift sensitivity, thermal noise degradation, and hardware footprint across all five architectures:
+```bash
+PYTHONPATH=src python experiments/1_all_topologies_comparison.py
+```
+
+### 2. DAC Quantization Resolution & Electronic Driver Power
+Quantizes phase shifter control voltages from 4 to 12 bits and models CMOS current-steering DAC driver power dissipation:
+```bash
+PYTHONPATH=src python experiments/2_dac_and_power_study.py
+```
+
+### 3. Scalability Analysis vs. Dimension $N$
+Analyzes total optical insertion loss (dB) and phase noise sensitivity across matrix dimensions $N \in \{2, 4, 8, 16, 32\}$:
+```bash
+PYTHONPATH=src python experiments/3_scalability_analysis.py
+```
+
+### 4. Local Oscillator (LO) Phase Drift & Jitter Study
+Quantifies vulnerability of coherent meshes (Type 0, Pseudo-Real) against deterministic phase rotation ($\Delta\phi_{\text{LO}} \in [0, \pi]$) and stochastic jitter, highlighting the complete LO immunity of incoherent balanced architectures (Type 3):
+```bash
+PYTHONPATH=src python experiments/4_lo_drift_study.py
+```
+
+### 5. Optical Neural Network (ONN) Iris Accuracy
+Simulates a multi-layer optical classifier on the Fisher Iris dataset, quantifying classification accuracy degradation and the "accuracy cliff" as a function of thermal phase jitter:
+```bash
+PYTHONPATH=src python experiments/5_iris_task_accuracy.py
+```
+
+### 6. Type 3 Hardware Imperfections & ONN Robustness
+Evaluates Type 3 mesh resilience against directional coupler power splitting imbalance ($\varepsilon \in \{0.1, 0.2\}$) and MZI insertion loss ($\alpha \in \{0.94, 0.89\}$), benchmarking 1,000 arbitrary target matrices and in-situ ONN training:
+```bash
+PYTHONPATH=src python experiments/6_hardware_imperfections_study.py
+```
+
+---
+
+## Academic References
+
+If you use this repository or its benchmarks in your work, please cite:
 
 ```bibtex
 @article{wu2023real,
@@ -150,10 +193,22 @@ If you find this repository useful in your research, please cite the original pa
   publisher={AAAS},
   doi={10.34133/icomputing.0047}
 }
+
+@article{tian2022scalable,
+  title={Scalable and compact photonic neural chip with low learning-capability-loss},
+  author={Tian, Ye and Zhao, Qian and Liu, Yang and others},
+  journal={Nanophotonics},
+  volume={11},
+  number={2},
+  pages={329--344},
+  year={2022},
+  publisher={De Gruyter},
+  doi={10.1515/nanoph-2021-0521}
+}
 ```
 
 ---
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
