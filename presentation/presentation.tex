@@ -1,0 +1,625 @@
+\documentclass[aspectratio=169]{beamer}
+
+% --- STILE PULITO E MINIMALE ---
+\usetheme{Boadilla}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+
+% --- COLORI POLITECNICO DI MILANO ---
+\definecolor{PoliBlue}{RGB}{20, 43, 104}
+\definecolor{PoliRed}{RGB}{237, 28, 36}
+\definecolor{bluePoli}{RGB}{20, 43, 104}
+
+\setbeamercolor{structure}{fg=PoliBlue}
+\setbeamercolor{title}{fg=PoliBlue}
+\setbeamercolor{frametitle}{fg=PoliBlue}
+\setbeamercolor{item}{fg=PoliBlue}
+\setbeamertemplate{items}[triangle]
+\setbeamercolor{block title}{bg=PoliBlue, fg=white}
+\setbeamercolor{block body}{bg=PoliBlue!10, fg=black}
+
+\usepackage{amsmath, amssymb, graphicx, booktabs, tikz}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{bm}
+
+% --- CUSTOM COMMANDS ---
+\newcommand\T{\rule{0pt}{2.4ex}}
+\newcommand\B{\rule[-1.0ex]{0pt}{0pt}}
+\newcommand{\maxval}[1]{\cellcolor{orange!25}\textbf{#1}}
+\newcommand{\minval}[1]{\cellcolor{blue!15}\textbf{#1}}
+\newcolumntype{H}{@{}>{\setbox0=\hbox\bgroup}c<{\egroup}@{}}
+
+% --- INTESTAZIONE ---
+\title[Real-Valued Optical Matrix Computing]{Real-Valued Optical Matrix Computing: \\ Coherent vs. Incoherent MZI Meshes Analysis}
+\subtitle{Photonic Computing Course Project}
+\author[Di Lauro, Ghiotto]{Roberto Di Lauro, Alessandro Ghiotto}
+\institute[PoliMi]{MSc High Performance Computing Engineering}
+\vspace{-0.5cm}
+\date{Academic Year 2025-2026}
+\vspace{-0.5cm}
+\titlegraphic{\includegraphics[height=1.5cm]{images/logo_polimi_scritta.pdf}}
+
+\begin{document}
+
+% =============================================================================
+% 1. TITLE PAGE & OUTLINE
+% =============================================================================
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Outline}
+    \tableofcontents
+\end{frame}
+
+% =============================================================================
+% SECTION 1: MOTIVATION & DETECTION PHYSICS
+% =============================================================================
+\section{Introduction}
+
+\begin{frame}{Why real-valued photonic computing?}
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+        \begin{block}{Photonic matrix computing}
+            \begin{itemize}
+                \item MZI meshes can perform
+                \textbf{matrix-vector multiplication} optically.
+                \item Potential advantages:
+                \textbf{high throughput, low latency, low energy}.
+            \end{itemize}
+        \end{block}
+
+        \column{0.48\textwidth}
+        \begin{block}{The problem}
+            \begin{itemize}
+                \item DNNs mainly use
+                \textbf{real-valued matrices}.
+                \item Conventional optical meshes operate on
+                \textbf{complex fields}.
+                \item This introduces unnecessary
+                \textbf{hardware and phase-control overhead}.
+            \end{itemize}
+        \end{block}
+    \end{columns}
+
+    \vspace{0.3cm}
+
+    \begin{center}
+        \Large
+        \textbf{Can we design MZI meshes specifically for real matrices?}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Coherent vs. incoherent}
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+        \begin{block}{Coherent}
+            \begin{itemize}
+                \item Computation uses \textbf{optical fields}.
+                \item Can represent general \textbf{complex matrices}.
+                \item Requires \textbf{phase-coherent detection}.
+                \item Sensitive to \textbf{LO phase drift}.
+            \end{itemize}
+
+            \vspace{-0.5cm}
+            \begin{center}
+                \[
+                    I_{\mathrm{bal}}
+                    \propto
+                    \operatorname{Re}
+                    \left(E_{\mathrm{out}}e^{-i\Delta\phi_{\mathrm{LO}}}\right)
+                \]
+            \end{center}
+            \vspace{0.1mm}
+        \end{block}
+
+        \column{0.48\textwidth}
+        \begin{block}{Incoherent}
+            \begin{itemize}
+                \item Computation uses \textbf{optical power}.
+                \item Independent carriers do not interfere.
+                \item No Local Oscillator is required.
+                \item Directly produces \textbf{non-negative weights}.
+            \end{itemize}
+
+            \vspace{-0.5cm}
+            \begin{center}
+                \[
+                    P_{\mathrm{out},k}
+                    =
+                    \sum_j |U_{kj}|^2 P_{\mathrm{in},j}
+                \]
+            \end{center}
+        \end{block}
+    \end{columns}
+
+    \vspace{0.2cm}
+
+    \begin{center}
+        \textbf{Challenge:} how can an incoherent mesh implement negative weights?
+    \end{center}
+\end{frame}
+
+% =============================================================================
+% SECTION 2: ARCHITECTURAL FORMULATIONS
+% =============================================================================
+\section{Architectures}
+
+\begin{frame}{Architectures}
+    \small
+    \begin{table}
+        \centering
+        \resizebox{0.85\textwidth}{!}{%
+        \begin{tabular}{lcccc}
+            \toprule
+            \textbf{Architecture} &
+            \textbf{Detection} &
+            \textbf{Domain} &
+            \textbf{Depth} &
+            \textbf{Phase shifters} \\
+            \midrule
+            Type 0 (SVD) &
+            Coherent &
+            Complex &
+            $2N+1$ &
+            $2N^2$ \\
+            GridUnitary &
+            Coherent &
+            Real &
+            $N$ &
+            $N(N-1)$ \\
+            FFTUnitary &
+            Coherent &
+            Real &
+            $\log_2 N$ &
+            $N\log_2N$ \\
+            Type 1 &
+            Incoherent &
+            Non-negative &
+            $2N+1$ &
+            $N^2$ \\
+            Type 2 &
+            Incoherent &
+            Real &
+            $2N+1$ &
+            $N^2$ \\
+            \rowcolor{bluePoli!12}
+            \textbf{Type 3} &
+            \textbf{Incoherent} &
+            \textbf{Real} &
+            $\bm{N+1}$ &
+            $\bm{N^2}$ \\
+            \bottomrule
+        \end{tabular}%
+        }
+    \end{table}
+
+    \vspace{0.3cm}
+
+    \begin{itemize}
+        \item \textbf{Coherent:} flexible, but requires phase-sensitive detection.
+        \item \textbf{Incoherent:} simpler detection, but needs differential encoding for signed matrices.
+        % \item \textbf{Type 3:} combines incoherent detection with reduced optical depth.
+    \end{itemize}
+\end{frame}
+
+% \begin{frame}{Matrix Optimization \& Physical Regularization}
+%     \small
+%     \begin{columns}[T]
+%         \column{0.48\textwidth}
+%         \begin{block}{Scale-Invariant Figure of Merit}
+%             \begin{itemize}
+%                 \item \textbf{Cosine Correlation} [Wu et al. 2023]:
+%                 \vspace{0.05cm}
+%                 \resizebox{0.98\linewidth}{!}{%
+%                 $\operatorname{corr}(\mathbf{T}, \mathbf{M}) = \frac{1}{2N} \left[\sum_{i=1}^N \frac{\mathbf{T}_{i,:} \cdot \mathbf{M}_{i,:}}{\|\mathbf{T}_{i,:}\|\|\mathbf{M}_{i,:}\|} + \sum_{j=1}^N \frac{\mathbf{T}_{:,j} \cdot \mathbf{M}_{:,j}}{\|\mathbf{T}_{:,j}\|\|\mathbf{M}_{:,j}\|}\right]$%
+%                 }
+%                 \vspace{0.05cm}
+%                 \item Scale-invariant metric bounded in $[-1, 1]$.
+%                 \item Passive attenuation $\mathbf{M} = \gamma \mathbf{T}$ is compensated by electronic TIA gain $\alpha = \frac{\operatorname{Tr}(\mathbf{T}^T\mathbf{M})}{\|\mathbf{M}\|_F^2}$.
+%                 \item Solved via bounded L-BFGS-B with LHS restarts.
+%             \end{itemize}
+%         \end{block}
+
+%         \column{0.48\textwidth}
+%         \begin{block}{Physical Non-Vanishing Norm Regularization}
+%             \begin{itemize}
+%                 \item Solvers can converge to \textbf{extinguished states}:
+%                 $$P_{\text{out},i} \approx P_{\text{out},N+1} \implies \|\mathbf{M}\|_F \to 0$$
+%                 \item High mathematical correlation in simulation, but physically submerged in photodetector noise.
+%                 \item \textbf{Norm Constraint ($\|\mathbf{M}\|_F \ge 0.15$):} Enforces strong optical contrast and robust SNR under noise.
+%             \end{itemize}
+%         \end{block}
+%     \end{columns}
+% \end{frame}
+
+\begin{frame}{Meshes layout}
+    \begin{center}
+        \includegraphics[width=\textwidth]{images/all_architectures.png}
+    \end{center}
+\end{frame}
+
+
+
+% \begin{frame}{Incoherent real-valued matrices}
+%     \begin{block}{Key idea}
+%         \begin{itemize}
+%             \item Add a \textbf{reference output} to the mesh.
+%             \item Detect two optical powers.
+%             \item Subtract them using balanced detection.
+%         \end{itemize}
+
+%         \[
+%         M_{ij}
+%         =
+%         |U_{ij}|^2
+%         -
+%         |U_{N+1,j}|^2 
+%         \, , \;\;
+%         M_{ij}\in[-1,1]
+%         \]
+%     \end{block}
+
+%     \begin{itemize}
+%         \item Signed real matrices become possible.
+%         \item No Local Oscillator is required.
+%         \item Depth becomes $N+1$ instead of $2N+1$.
+%     \end{itemize}
+% \end{frame}
+
+
+\begin{frame}{Type 3 mesh}
+    \small
+    \begin{columns}[T]
+        \column{0.62\textwidth}
+        \begin{block}{Key idea}
+            \begin{itemize}
+                \item Add a \textbf{reference output} to the mesh.
+                \item Detect two optical powers.
+                \item Subtract them using balanced detection.
+            \end{itemize}
+
+            \[
+            M_{ij}
+            =
+            |U_{ij}|^2
+            -
+            |U_{N+1,j}|^2 
+            \, , \;\;
+            M_{ij}\in[-1,1]
+            \]
+        \end{block}
+
+        \begin{itemize}
+            \item Signed real matrices $\rightarrow$ implemented by both Type $2$ and Type $3$.
+            \item No Local Oscillator is required.
+            \item Depth becomes $N+1$ instead of $2N+1$ (Type $3$ is a compact version of the Type $2$ idea).
+        \end{itemize}
+
+        \column{0.36\textwidth}
+        \vspace*{0.5cm}
+        \begin{center}
+            \includegraphics[width=0.9\textwidth, height=6.3cm, keepaspectratio]{images/signed_matrixes.png}
+        \end{center}
+    \end{columns}
+\end{frame}
+
+% =============================================================================
+% EXPERIMENTS
+% =============================================================================
+\section{Experiments}
+
+\begin{frame}[plain, c] % 'plain' rimuove testata/piè di pagina, 'c' centra tutto
+    \centering
+    \huge \textcolor{PoliBlue}{\textbf{}} \\
+    \vspace{0.5cm}
+    \Huge \textcolor{PoliBlue}{\textbf{Experiments}}
+\end{frame}
+
+\begin{frame}{1. Tolerance to Hardware Imperfections}
+\small
+\begin{columns}[T]
+    \column{0.42\textwidth}
+    \begin{block}{Main Results ($N=4$)}
+        \begin{itemize}
+            \item \textbf{Phase jitter:}
+            Type 0, Type 3 and FFT maintain
+            $\mathrm{corr} \geq 0.90$ up to
+            $\sigma_\theta \approx 3^\circ$.
+            \item \textbf{Coupler imbalance:}
+            Type 0, Type 2 and Type 3 maintain
+            $\mathrm{corr} \geq 0.90$ up to
+            $\epsilon \approx 0.050$.
+
+            \item Type 0 shows the highest tolerance.
+            \item GridUnitary shows the least tolerance.
+            \item Type 2 and Type 3 suffer when coupler imbalance  $\epsilon > 0.050$.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+
+    \centering
+    % \textbf{Key takeaway:}\\
+    \textcolor{PoliBlue}{\textbf{Shallow meshes are not necessarily less robust.}}
+
+    \column{0.5\textwidth}
+    \vspace{-1cm}
+    \begin{center}
+        \includegraphics[width=0.75\textwidth,
+        keepaspectratio]{images/exp1_tolerance_all_meshes.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{2. Local Oscillator Drift}
+\small
+\begin{columns}[T]
+
+    \column{0.42\textwidth}
+
+    \begin{block}{Coherent}
+        \begin{itemize}
+            \item Homodyne detection introduces a
+            $\cos(\Delta\phi_{\mathrm{LO}})$ dependence.
+
+            \item Only \textbf{$10^\circ$ of LO drift}
+            is enough to push Type 0 below Type 3
+            ($\mathrm{corr}=0.884$).
+
+            \item Under stochastic phase jitter,
+            coherent fidelity degrades rapidly.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+
+    \begin{block}{Incoherent}
+        \centering
+        \textbf{LO-free by construction:} $\Delta\mathrm{corr}=0$
+    \end{block}
+
+    \column{0.5\textwidth}
+    \vspace*{-1.35cm}
+    \begin{center}
+        \includegraphics[width=0.79\textwidth,
+        keepaspectratio]{images/lo_drift_combined_errors.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{3. DAC Quantization}
+\small
+\begin{columns}[T]
+    \column{0.46\textwidth}
+    \begin{block}{Main Results}
+        \begin{itemize}
+            \item \textbf{Low resolution:}
+            Below 6 bits, phase quantization significantly
+            degrades matrix fidelity.
+
+            \item \textbf{8-bit DAC:}
+            All architectures reach
+            $\mathrm{corr} \geq 0.985$.
+
+            \item \textbf{Beyond 8 bits:}
+            Higher resolution provides negligible improvement
+            because thermal phase noise dominates.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+    \centering
+    \textcolor{PoliBlue}{\textbf{8 bits are sufficient.}}
+
+    \column{0.5\textwidth}
+    \vspace*{-0.2cm}
+    \begin{center}
+        \includegraphics[width=\textwidth, height=6.3cm,
+        keepaspectratio]{images/exp2_dac_quantization.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+
+% ======================================================================
+% SCALABILITY & MACHINE LEARNING BENCHMARK
+% ======================================================================
+
+\begin{frame}{4. Scalability}
+\small
+\begin{columns}[T]
+    \vspace{0.15cm}
+    \column{0.52\textwidth}
+    \begin{block}{Scaling with Matrix Size}
+        \begin{itemize}
+            \item \textbf{Optical loss increases with depth:}
+            deeper meshes become increasingly difficult to scale.
+            \item \textbf{$N=32$:}
+            Type 0 reaches the $\sim20$ dB receiver
+            sensitivity limit.
+            \item \textbf{Type 3:}
+            only $11.6$ dB loss, retaining an
+            \textbf{$8.3$ dB margin}.
+            \item \textbf{FFTUnitary:}
+            lowest loss ($5.6$ dB) thanks to
+            $\mathcal{O}(\log_2 N)$ depth.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+    \centering
+    \textcolor{PoliBlue}{\textbf{Reduced optical depth enables scaling.}}
+
+    \column{0.46\textwidth}
+    \vspace*{-1.35cm}
+    \begin{center}
+        \includegraphics[width=0.7\textwidth,
+        keepaspectratio]{images/exp3_scalability_analysis.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+\begin{frame}{5. Fisher Iris Classification}
+    \small
+    \begin{columns}[T]
+        \column{0.52\textwidth}
+        \begin{block}{Classification Accuracy}
+            \begin{itemize}
+                \item $3\times4$ classifier mapped onto a
+                $4\times4$ photonic mesh.
+                \item \textbf{Baseline:} $91.1\%$ accuracy,
+                maintained up to $\sigma_\theta \approx 4^\circ$.
+                \item Even when matrix correlation drops
+                \textbf{$>20\%$} (to $0.78$), accuracy remains
+                unchanged.
+                \item \textbf{Why?}
+                Perturbations must cross a decision boundary
+                to change the $\arg\max$ prediction.
+
+            \end{itemize}
+        \end{block}
+
+        \vspace{0.15cm}
+        \centering
+        \textcolor{PoliBlue}{\textbf{Application accuracy is more robust than matrix fidelity.}}
+
+        \column{0.46\textwidth}
+        \vspace*{-1.35cm}
+        \begin{center}
+            \includegraphics[width=0.90\textwidth,
+            keepaspectratio]{images/exp5_iris_task_accuracy.png}
+        \end{center}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Type 3 Robustness}
+    \vspace{-0.5cm}
+    \begin{center}
+        \includegraphics[height=4.8cm,
+        keepaspectratio]{images/fig5_paper_reproduction.png}
+    \end{center}
+        
+    \begin{itemize}
+        \item \textbf{Random matrices:}
+        optimized 1,000 random $4\times4$ matrices with coupler imbalance $\epsilon$ and insertion loss and measured the correlation (with ""in-situ training"" active).
+        \item \textbf{ONN classification:}
+        evaluated a simple Neural Network ($4\times4$ MZI layer + ReLU
+        + $4\times3$ MZI layer) using in-situ training.
+    \end{itemize}
+\end{frame}
+
+% =============================================================================
+% SECTION 5: CONCLUSIONS & GUIDELINES
+% =============================================================================
+\section{Conclusions}
+
+
+\begin{frame}{Conclusions}
+\small
+\begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{block}{Key Takeaways}
+        \begin{itemize}
+            \item \textbf{Type 3} reduces optical depth while
+            retaining robust real-valued MVM.
+            % \item \textbf{In-situ training} makes the mesh
+            % tolerant to hardware imperfections.
+            \item \textbf{8-bit DACs} are sufficient;
+            higher resolution gives little benefit.
+            \item Incoherent architectures eliminate \textbf{LO phase sensitivity}.
+            \item In a classification task, accuracy may drop less then the matrix correlation.
+        \end{itemize}
+    \end{block}
+    \column{0.48\textwidth}
+    \begin{block}{When to Use What?}
+        \begin{itemize}
+            \item \textbf{Type 3:} scalable real-valued
+            neural-network inference.
+            \item \textbf{FFTUnitary:} minimum optical depth
+            and latency.
+            \item \textbf{Type 0:} general complex-valued
+            matrix operations.
+        \end{itemize}
+    \end{block}
+\end{columns}
+\vspace{0.4cm}
+\begin{center}
+    \large
+    \textcolor{PoliBlue}{\textbf{Type 3 offers a strong trade-off between
+    efficiency, scalability, and hardware simplicity.}}
+\end{center}
+\end{frame}
+
+
+\begin{frame}[plain, c]
+    \centering
+    \Huge \textcolor{PoliBlue}{\textbf{Thank you for your attention!}}
+\end{frame}
+
+% =============================================================================
+% BACKUP / APPENDIX SLIDES (NO FRAMENUMBERING)
+% =============================================================================
+% \appendix
+
+\begin{frame}[noframenumbering, label=backup_heatmaps]{Crossed Error Heatmaps ($\sigma_\theta \times \epsilon$)}
+    \vspace*{-0.1cm}
+    \begin{center}
+        \includegraphics[width=\textwidth, height=7.8cm, keepaspectratio]{images/exp1_crossed_heatmaps.png}
+    \end{center}
+\end{frame}
+
+\begin{frame}[noframenumbering, label=backup_depth]{Depth Sensitivity}
+    \vspace*{-0.2cm}
+    \begin{center}
+        \includegraphics[width=\textwidth, height=7cm, keepaspectratio]{images/exp2_depth.png}
+    \end{center}
+\end{frame}
+
+\begin{frame}[noframenumbering]{Heater Power Distribution \& Loss Budget}
+    \vspace*{-0.1cm}
+    \begin{center}
+        \includegraphics[width=\textwidth, height=7.8cm, keepaspectratio]{images/exp4_power_and_loss_4panel.png}
+    \end{center}
+\end{frame}
+
+\begin{frame}[noframenumbering]{In-Situ Calibration}
+    \vspace*{-0.2cm}
+    \begin{center}
+        \includegraphics[width=\textwidth, height=7.9cm, keepaspectratio]{images/exp5_calibration_scaling_4panel.png}
+    \end{center}
+\end{frame}
+
+\begin{frame}[noframenumbering]{Architecture Comparison Table}
+    \vspace*{-0.1cm}
+    \begin{table}
+        \centering
+        \resizebox{\textwidth}{!}{%
+        \begin{tabular}{lcccccc}
+            \toprule
+            \rowcolor{bluePoli!25}
+            \textbf{Metric} & \textbf{Type 0 (SVD)} & \textbf{Pseudo-Real (FFT)} & \textbf{Type 1 (Direct)} & \textbf{Type 2 (Ref Arm)} & \textbf{Type 3 (Differential)} \T\B \\
+            \midrule
+            Mathematical Domain & Complex $\mathbb{C}^{N \times N}$ & Signed Real $\mathbb{R}^{N \times N}$ & Non-negative $\mathbb{R}_+^{N \times N}$ & Signed Real $\mathbb{R}^{N \times N}$ & \textbf{Signed Real $\mathbb{R}^{N \times N}$} \T \\
+            Phase Shifters ($N=4$) & $2N^2$ ($32$) & $N\log_2 N$ ($8$) & $N(N-1)/2$ ($6$) & $N^2$ ($16$) & $\bm{N^2}$ \textbf{(16)} \\
+            Optical Depth ($N=4$) & $2N+1$ ($9$) & $\log_2 N$ ($2$) & $2N+1$ ($9$) & $2N+1$ ($9$) & $\bm{N+1}$ \textbf{(5)} \\
+            Optical Loss @ $N=16$ & $11.6\ \mathrm{dB}$ & $\mathbf{5.1\ dB}$ & $11.6\ \mathrm{dB}$ & $11.6\ \mathrm{dB}$ & $\mathbf{7.4\ dB}$ ($4.2\ \mathrm{dB}$ saving) \\
+            Optical Loss @ $N=32$ & $19.9\ \mathrm{dB}$ (Hits limit) & $\mathbf{5.6\ dB}$ & $19.9\ \mathrm{dB}$ & $19.9\ \mathrm{dB}$ & $\mathbf{11.6\ dB}$ ($8.3\ \mathrm{dB}$ saving) \\
+            Heater Power ($N=4$) & $643.8\ \mathrm{mW}$ & $152.1\ \mathrm{mW}$ & $114.0\ \mathrm{mW}$ & $320.5\ \mathrm{mW}$ & $\mathbf{327.2\ mW}$ ($\mathbf{50.8\%}$ of Type 0) \\
+            Local Oscillator & Required (Phase-locked) & Required (Homodyne) & None & None & \textbf{None (100\% LO-Free)} \\
+            LO Phase Sensitivity & Severe ($\cos\Delta\phi_{\text{LO}}$) & Severe ($\cos\Delta\phi_{\text{LO}}$) & None & None & \textbf{Zero (Completely Immune)} \\
+            Coupler Tolerance & High (Open-loop redundancy) & Medium & Medium & High & \textbf{Extremely High (In-situ)} \B \\
+            \bottomrule
+        \end{tabular}%
+        }
+    \end{table}
+\end{frame}
+
+\end{document}

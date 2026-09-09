@@ -20,6 +20,12 @@ rubbish/
 !report/Images/**/*.png
 !report/Images/**/*.pdf
 !report/Images/**/*.eps
+report/*.pdf
+!presentation/images/*
+!presentation/images/**/*.png
+!presentation/images/**/*.pdf
+!presentation/images/**/*.eps
+presentation/*.pdf
 
 # IDE & Operating System
 .vscode/
