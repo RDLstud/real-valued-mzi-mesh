@@ -204,69 +204,11 @@
     \end{itemize}
 \end{frame}
 
-% \begin{frame}{Matrix Optimization \& Physical Regularization}
-%     \small
-%     \begin{columns}[T]
-%         \column{0.48\textwidth}
-%         \begin{block}{Scale-Invariant Figure of Merit}
-%             \begin{itemize}
-%                 \item \textbf{Cosine Correlation} [Wu et al. 2023]:
-%                 \vspace{0.05cm}
-%                 \resizebox{0.98\linewidth}{!}{%
-%                 $\operatorname{corr}(\mathbf{T}, \mathbf{M}) = \frac{1}{2N} \left[\sum_{i=1}^N \frac{\mathbf{T}_{i,:} \cdot \mathbf{M}_{i,:}}{\|\mathbf{T}_{i,:}\|\|\mathbf{M}_{i,:}\|} + \sum_{j=1}^N \frac{\mathbf{T}_{:,j} \cdot \mathbf{M}_{:,j}}{\|\mathbf{T}_{:,j}\|\|\mathbf{M}_{:,j}\|}\right]$%
-%                 }
-%                 \vspace{0.05cm}
-%                 \item Scale-invariant metric bounded in $[-1, 1]$.
-%                 \item Passive attenuation $\mathbf{M} = \gamma \mathbf{T}$ is compensated by electronic TIA gain $\alpha = \frac{\operatorname{Tr}(\mathbf{T}^T\mathbf{M})}{\|\mathbf{M}\|_F^2}$.
-%                 \item Solved via bounded L-BFGS-B with LHS restarts.
-%             \end{itemize}
-%         \end{block}
-
-%         \column{0.48\textwidth}
-%         \begin{block}{Physical Non-Vanishing Norm Regularization}
-%             \begin{itemize}
-%                 \item Solvers can converge to \textbf{extinguished states}:
-%                 $$P_{\text{out},i} \approx P_{\text{out},N+1} \implies \|\mathbf{M}\|_F \to 0$$
-%                 \item High mathematical correlation in simulation, but physically submerged in photodetector noise.
-%                 \item \textbf{Norm Constraint ($\|\mathbf{M}\|_F \ge 0.15$):} Enforces strong optical contrast and robust SNR under noise.
-%             \end{itemize}
-%         \end{block}
-%     \end{columns}
-% \end{frame}
-
 \begin{frame}{Meshes layout}
     \begin{center}
         \includegraphics[width=\textwidth]{images/all_architectures.png}
     \end{center}
 \end{frame}
-
-
-
-% \begin{frame}{Incoherent real-valued matrices}
-%     \begin{block}{Key idea}
-%         \begin{itemize}
-%             \item Add a \textbf{reference output} to the mesh.
-%             \item Detect two optical powers.
-%             \item Subtract them using balanced detection.
-%         \end{itemize}
-
-%         \[
-%         M_{ij}
-%         =
-%         |U_{ij}|^2
-%         -
-%         |U_{N+1,j}|^2 
-%         \, , \;\;
-%         M_{ij}\in[-1,1]
-%         \]
-%     \end{block}
-
-%     \begin{itemize}
-%         \item Signed real matrices become possible.
-%         \item No Local Oscillator is required.
-%         \item Depth becomes $N+1$ instead of $2N+1$.
-%     \end{itemize}
-% \end{frame}
 
 
 \begin{frame}{Type 3 mesh}
@@ -293,8 +235,8 @@
 
         \begin{itemize}
             \item Signed real matrices $\rightarrow$ implemented by both Type $2$ and Type $3$.
-            \item No Local Oscillator is required.
-            \item Depth becomes $N+1$ instead of $2N+1$ (Type $3$ is a compact version of the Type $2$ idea).
+            \item Depth becomes $N+1$ instead of $2N+1$ \\
+            (Type $3$ is a compact version of the Type $2$ idea).
         \end{itemize}
 
         \column{0.36\textwidth}
@@ -304,6 +246,30 @@
         \end{center}
     \end{columns}
 \end{frame}
+
+\begin{frame}{Optimization details}
+    \small
+    \begin{block}{Cosine Correlation}
+        \vspace{0.5cm}
+        \begin{center}
+            \resizebox{0.85\linewidth}{!}{%
+            $\operatorname{corr}(\mathbf{T}, \mathbf{M}) = \frac{1}{2N} \left[\sum_{i=1}^N \frac{\mathbf{T}_{i,:} \cdot \mathbf{M}_{i,:}}{\|\mathbf{T}_{i,:}\|\|\mathbf{M}_{i,:}\|} + \sum_{j=1}^N \frac{\mathbf{T}_{:,j} \cdot \mathbf{M}_{:,j}}{\|\mathbf{T}_{:,j}\|\|\mathbf{M}_{:,j}\|}\right]$%
+            }            
+        \end{center}
+        \vspace{0.2cm}
+        \begin{itemize}
+        \item Solved via bounded \textbf{L-BFGS-B} with LHS restarts.
+        \end{itemize}
+    \end{block}
+
+    \begin{block}{Norm Regularization}
+        \begin{itemize}
+        \item Since $\operatorname{corr}(\mathbf{T}, \gamma\mathbf{M}) = \operatorname{corr}(\mathbf{T}, \mathbf{M})$ for any $\gamma > 0$, the solver can converge to $\|\mathbf{M}\|_F \to 0$.
+        \item A zero norm solution is not phisically feasible, so we impose a constraint on the norm: \textbf{$\|\mathbf{M}\|_F \ge 0.15$}.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
 
 % =============================================================================
 % EXPERIMENTS
