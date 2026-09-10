@@ -172,8 +172,8 @@
             FFTUnitary &
             Coherent &
             Real &
-            $\log_2 N$ &
-            $N\log_2N$ \\
+            $\bm{\log_2 N}$ &
+            $\bm{N\log_2N}$ \\
             Type 1 &
             Incoherent &
             Non-negative &
@@ -290,7 +290,7 @@
     \begin{block}{Main Results ($N=4$)}
         \begin{itemize}
             \item \textbf{Phase jitter:}
-            Type 0, Type 3 and FFT maintain
+            Type 0, Type 2 and Type 3 maintain
             $\mathrm{corr} \geq 0.90$ up to
             $\sigma_\theta \approx 3^\circ$.
             \item \textbf{Coupler imbalance:}
@@ -308,7 +308,7 @@
 
     \centering
     % \textbf{Key takeaway:}\\
-    \textcolor{PoliBlue}{\textbf{Shallow meshes are not necessarily less robust.}}
+    % \textcolor{PoliBlue}{\textbf{Shallow meshes are not necessarily less robust.}}
 
     \column{0.5\textwidth}
     \vspace{-1cm}
@@ -344,8 +344,7 @@
     \vspace{0.15cm}
 
     \begin{block}{Incoherent}
-        \centering
-        \textbf{LO-free by construction:} $\Delta\mathrm{corr}=0$
+        Type 2 and Type 3 are immune to LO noise: $\Delta\mathrm{corr}=0$
     \end{block}
 
     \column{0.5\textwidth}
@@ -405,24 +404,27 @@
     \column{0.52\textwidth}
     \begin{block}{Scaling with Matrix Size}
         \begin{itemize}
-            \item \textbf{Optical loss increases with depth:}
-            deeper meshes become increasingly difficult to scale.
+            \item \textbf{Insertion loss} estimated as:
+            \begin{center}
+            \resizebox{0.70\linewidth}{!}{%
+            $\mathrm{Loss}=2L_{\mathrm{cpl}}+D(N)\cdot L_{\mathrm{MZI}},$
+            }            
+            \end{center}
+            using $L_{\mathrm{cpl}}=1.5$~dB and $L_{\mathrm{MZI}}=0.26$~dB. 
             \item \textbf{$N=32$:}
             Type 0 reaches the $\sim20$ dB receiver
             sensitivity limit.
-            \item \textbf{Type 3:}
-            only $11.6$ dB loss, retaining an
-            \textbf{$8.3$ dB margin}.
+            % \item \textbf{Type 3:} only $11.6$ dB loss.
             \item \textbf{FFTUnitary:}
-            lowest loss ($5.6$ dB) thanks to
+            lowest loss thanks to
             $\mathcal{O}(\log_2 N)$ depth.
-            \item The noise effect is significant for $N \ge 16$.
+            \item The noise effect is significant for $N \ge 16$, evaluated under $\sigma_\theta=3^\circ$ phase jitter.
         \end{itemize}
     \end{block}
 
-    \vspace{0.15cm}
-    \centering
-    \textcolor{PoliBlue}{\textbf{Reduced optical depth enables scaling.}}
+    % \vspace{0.15cm}
+    % \centering
+    % \textcolor{PoliBlue}{\textbf{Reduced optical depth enables scaling.}}
 
     \column{0.46\textwidth}
     \vspace*{-1.35cm}
@@ -440,7 +442,7 @@
         \column{0.52\textwidth}
         \begin{block}{Classification Accuracy}
             \begin{itemize}
-                \item $3\times4$ classifier mapped onto a
+                \item $4\times3$ classifier mapped onto a
                 $4\times4$ photonic mesh.
                 \item \textbf{Baseline:} $91.1\%$ accuracy,
                 maintained up to $\sigma_\theta \approx 4^\circ$.
@@ -473,14 +475,18 @@
         \includegraphics[height=4.8cm,
         keepaspectratio]{images/exp6_type3_robustness.png}
     \end{center}
+
+    \textbf{ONN classification:}
+    evaluated a simple Neural Network ($4\times4$ MZI layer + ReLU
+    + $4\times3$ MZI layer) using "in-situ training".
         
-    \begin{itemize}
-        \item \textbf{Random matrices:}
-        optimized 1,000 random $4\times4$ matrices with coupler imbalance $\epsilon$ and insertion loss and measured the correlation (with ""in-situ training"" active).
-        \item \textbf{ONN classification:}
-        evaluated a simple Neural Network ($4\times4$ MZI layer + ReLU
-        + $4\times3$ MZI layer) using in-situ training.
-    \end{itemize}
+    % \begin{itemize}
+    %     \item \textbf{Random matrices:}
+    %     optimized 1,000 random $4\times4$ matrices with coupler imbalance $\epsilon$ and insertion loss and measured the correlation (with ""in-situ training"" active).
+    %     \item \textbf{ONN classification:}
+    %     evaluated a simple Neural Network ($4\times4$ MZI layer + ReLU
+    %     + $4\times3$ MZI layer) using in-situ training.
+    % \end{itemize}
 \end{frame}
 
 % =============================================================================
@@ -488,42 +494,69 @@
 % =============================================================================
 \section{Conclusions}
 
-
 \begin{frame}{Conclusions}
 \small
-\begin{columns}[T]
-    \column{0.48\textwidth}
-    \begin{block}{Key Takeaways}
-        \begin{itemize}
-            \item \textbf{Type 3} reduces optical depth while
-            retaining robust real-valued MVM.
-            % \item \textbf{In-situ training} makes the mesh
-            % tolerant to hardware imperfections.
-            \item \textbf{8-bit DACs} are sufficient;
-            higher resolution gives little benefit.
-            \item Incoherent architectures eliminate \textbf{LO phase sensitivity}.
-            \item In a classification task, the drop in accuracy may be less than the drop in matrix correlation.
-        \end{itemize}
-    \end{block}
-    \column{0.48\textwidth}
-    \begin{block}{When to Use What?}
-        \begin{itemize}
-            \item \textbf{Type 3:} scalable real-valued
-            neural-network inference.
-            \item \textbf{FFTUnitary:} minimum optical depth
-            and latency.
-            \item \textbf{Type 0:} general complex-valued
-            matrix operations.
-        \end{itemize}
-    \end{block}
-\end{columns}
-\vspace{0.4cm}
-\begin{center}
-    \large
-    \textcolor{PoliBlue}{\textbf{Type 3 offers a strong trade-off between
-    efficiency, scalability, and hardware simplicity.}}
-\end{center}
+\begin{block}{Key Takeaways}
+    \begin{itemize}
+        \item \textbf{Type 3:} good trade-off between
+        robustness, scalability, and practical implementation.
+
+        \item \textbf{FFTUnitary:} minimum optical depth,
+        providing the best scaling in terms of loss and latency.
+
+        \item \textbf{Type 0:} most general solution,
+        supporting arbitrary complex-valued matrix operations
+        at the cost of greater depth.
+    \end{itemize}
+\end{block}
+\vspace{0.1cm}
+\begin{block}{Future Work}
+    \begin{itemize}
+        \item \textbf{Thermal cross-talk:} model interactions
+        between neighboring phase shifters.
+
+        \item \textbf{Hardware validation:} move beyond simulation to
+        capture practical effects such as detector noise, in-situ training,
+        and optical activation functions.
+    \end{itemize}
+\end{block}
 \end{frame}
+
+
+% \begin{frame}{Conclusions}
+% \small
+% \begin{columns}[T]
+%     \column{0.48\textwidth}
+%     \begin{block}{Key Takeaways}
+%         \begin{itemize}
+%             \item \textbf{Type 3} reduces optical depth while
+%             retaining robust real-valued MVM.
+%             % \item \textbf{In-situ training} makes the mesh
+%             % tolerant to hardware imperfections.
+%             \item \textbf{8-bit DACs} are sufficient;
+%             higher resolution gives little benefit.
+%             \item In a classification task, the drop in accuracy may be less than the drop in matrix correlation.
+%         \end{itemize}
+%     \end{block}
+%     \column{0.48\textwidth}
+%     \begin{block}{When to Use What?}
+%         \begin{itemize}
+%             \item \textbf{Type 3:} scalable real-valued
+%             neural-network inference.
+%             \item \textbf{FFTUnitary:} minimum optical depth
+%             and latency.
+%             \item \textbf{Type 0:} general complex-valued
+%             matrix operations.
+%         \end{itemize}
+%     \end{block}
+% \end{columns}
+% \vspace{0.4cm}
+% \begin{center}
+%     \large
+%     \textcolor{PoliBlue}{\textbf{Type 3 offers a strong trade-off between
+%     efficiency, scalability, and hardware simplicity.}}
+% \end{center}
+% \end{frame}
 
 
 \begin{frame}[plain, c]
@@ -564,29 +597,5 @@
     \end{center}
 \end{frame}
 
-\begin{frame}[noframenumbering]{Architecture Comparison Table}
-    \vspace*{-0.1cm}
-    \begin{table}
-        \centering
-        \resizebox{\textwidth}{!}{%
-        \begin{tabular}{lcccccc}
-            \toprule
-            \rowcolor{bluePoli!25}
-            \textbf{Metric} & \textbf{Type 0 (SVD)} & \textbf{Pseudo-Real (FFT)} & \textbf{Type 1 (Direct)} & \textbf{Type 2 (Ref Arm)} & \textbf{Type 3 (Differential)} \T\B \\
-            \midrule
-            Mathematical Domain & Complex $\mathbb{C}^{N \times N}$ & Signed Real $\mathbb{R}^{N \times N}$ & Non-negative $\mathbb{R}_+^{N \times N}$ & Signed Real $\mathbb{R}^{N \times N}$ & \textbf{Signed Real $\mathbb{R}^{N \times N}$} \T \\
-            Phase Shifters ($N=4$) & $2N^2$ ($32$) & $N\log_2 N$ ($8$) & $N(N-1)/2$ ($6$) & $N^2$ ($16$) & $\bm{N^2}$ \textbf{(16)} \\
-            Optical Depth ($N=4$) & $2N+1$ ($9$) & $\log_2 N$ ($2$) & $2N+1$ ($9$) & $2N+1$ ($9$) & $\bm{N+1}$ \textbf{(5)} \\
-            Optical Loss @ $N=16$ & $11.6\ \mathrm{dB}$ & $\mathbf{5.1\ dB}$ & $11.6\ \mathrm{dB}$ & $11.6\ \mathrm{dB}$ & $\mathbf{7.4\ dB}$ ($4.2\ \mathrm{dB}$ saving) \\
-            Optical Loss @ $N=32$ & $19.9\ \mathrm{dB}$ (Hits limit) & $\mathbf{5.6\ dB}$ & $19.9\ \mathrm{dB}$ & $19.9\ \mathrm{dB}$ & $\mathbf{11.6\ dB}$ ($8.3\ \mathrm{dB}$ saving) \\
-            Heater Power ($N=4$) & $643.8\ \mathrm{mW}$ & $152.1\ \mathrm{mW}$ & $114.0\ \mathrm{mW}$ & $320.5\ \mathrm{mW}$ & $\mathbf{327.2\ mW}$ ($\mathbf{50.8\%}$ of Type 0) \\
-            Local Oscillator & Required (Phase-locked) & Required (Homodyne) & None & None & \textbf{None (100\% LO-Free)} \\
-            LO Phase Sensitivity & Severe ($\cos\Delta\phi_{\text{LO}}$) & Severe ($\cos\Delta\phi_{\text{LO}}$) & None & None & \textbf{Zero (Completely Immune)} \\
-            Coupler Tolerance & High (Open-loop redundancy) & Medium & Medium & High & \textbf{Extremely High (In-situ)} \B \\
-            \bottomrule
-        \end{tabular}%
-        }
-    \end{table}
-\end{frame}
 
 \end{document}
