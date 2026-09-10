@@ -17,20 +17,13 @@ from .mesh_pseudo_real import (
     StackedFFTUnitaryMZIMesh,
 )
 from .optimizer import figure_of_merit_corr, fit_target_matrix, ParticleSwarmOptimizer
-from .tolerance import (
+from .noise import (
     apply_phase_noise,
     apply_dac_quantization,
     generate_random_coupler_imperfections,
     generate_thermal_crosstalk_matrix,
     apply_thermal_crosstalk,
     precompensate_thermal_crosstalk,
-    calibrate_in_situ,
-    evaluate_coupler_imbalance_robustness,
-    evaluate_phase_noise,
-    evaluate_dac_resolution,
-    compare_type0_vs_type3_phase_noise,
-    compare_architectures_phase_noise,
-    compare_lo_drift_sensitivity,
 )
 
 __all__ = [
@@ -57,12 +50,5 @@ __all__ = [
     "generate_thermal_crosstalk_matrix",
     "apply_thermal_crosstalk",
     "precompensate_thermal_crosstalk",
-    "calibrate_in_situ",
-    "evaluate_coupler_imbalance_robustness",
-    "evaluate_phase_noise",
-    "evaluate_dac_resolution",
-    "compare_type0_vs_type3_phase_noise",
-    "compare_architectures_phase_noise",
-    "compare_lo_drift_sensitivity",
 ]
 

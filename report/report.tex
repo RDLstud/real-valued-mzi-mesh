@@ -69,7 +69,7 @@ Optical computing is a promising approach for accelerating linear algebra operat
 
 While most DNNs operate on \textbf{real-valued} matrices and vectors, many optical matrix-multiplication architectures are designed for complex-valued optical fields, introducing unnecessary physical overhead. This work investigates MZI-based architectures specifically for real-valued matrix computing, comparing coherent and incoherent approaches.
 
-We evaluate five representative MZI topologies in terms of computational fidelity, robustness to physical imperfections, optical loss, and power consumption, considering increasing matrix sizes up to $N=32$. The impact of these effects is also evaluated at the application level using the Fisher Iris classification dataset.
+We evaluate five representative MZI topologies in terms of computational fidelity, robustness to physical imperfections, optical loss, and power consumption, considering increasing matrix sizes. The impact of these effects is also evaluated at the application level using the Fisher Iris classification dataset.
 
 %-----------------------------------------------------------------------------
 % SECTION 2: ARCHITECTURAL FORMULATIONS & DETECTION PHYSICS
@@ -95,7 +95,7 @@ We evaluate five representative MZI topologies in terms of computational fidelit
 \hline \hline
 Type 0 (SVD) \cite{clements2016,shen2017} & Coherent & Complex & $2N + 1$ & $2N^2$ \Tstrut \\
 GridUnitary \cite{tian2022} & Coherent & Real & $N$ & $N(N-1)$ \\
-FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & $N\,\log_2N$ \\
+FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & $\bm{N\,\log_2N}$ \\
 Type 1 & Incoherent & Non-negative & $2N + 1$ & $N^2$ \\
 Type 2 & Incoherent & Real & $2N + 1$ & $N^2$ \\
 \rowcolor{bluePoli!10}

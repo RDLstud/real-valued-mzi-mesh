@@ -31,7 +31,6 @@ from photonic_mzi import (
     FFTUnitaryMZIMesh,
     figure_of_merit_corr,
     apply_phase_noise,
-    compare_lo_drift_sensitivity,
 )
 
 
