@@ -32,14 +32,14 @@ This framework models and benchmarks the five primary MZI mesh architectures:
 
 ## Comparative Architecture Overview
 
-| Architecture | Domain | Phase Shifters | Optical Depth | Detectors | Detection Scheme | LO Reference Arm |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ (I/Q) | Coherent Homodyne | **Required** |
-| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | Incoherent Direct Intensity | **None** |
-| **Type 2 (Subtractive SVD)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | Balanced Photodetection | **None** |
-| **Type 3 (Simplified Real)** | $\mathbb{R}^{N \times N}$ | **$N^2$** | **$N + 1$** | **$N + 1$** | Balanced Photodetection | **None** |
-| **Pseudo-Real (Grid)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $N$ | $N$ | In-Phase Homodyne | **Required** |
-| **Pseudo-Real (FFT Butterfly)** | $\mathbb{R}^{N \times N}$ | $N \log_2 N + N$ | $\log_2 N$ | $N$ | In-Phase Homodyne | **Required** |
+| Architecture | Domain | Phase Shifters | Optical Depth | Detectors | Detection Scheme |
+| :--- | :---: | :---: | :---: | :---: | :---: | 
+| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ (I/Q) | Coherent  | 
+| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | Incoherent |
+| **Type 2 (Subtractive SVD)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | Incoherent |
+| **Type 3 (Simplified Real)** | $\mathbb{R}^{N \times N}$ | **$N^2$** | **$N + 1$** | **$N + 1$** | Incoherent | 
+| **Pseudo-Real (Grid)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $N$ | $N$ | Coherent | 
+| **Pseudo-Real (FFT Butterfly)** | $\mathbb{R}^{N \times N}$ | $N \log_2 N + N$ | $\log_2 N$ | $N$ | Coherent | 
 
 ---
 
