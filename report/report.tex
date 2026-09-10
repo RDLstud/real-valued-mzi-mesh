@@ -140,7 +140,7 @@ Since the real-valued result corresponds to the real part of the optical field, 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.62\textwidth]{exp1_tolerance_all_meshes.png}
+\includegraphics[width=0.80\textwidth]{exp1_tolerance_all_meshes.png}
 \caption{Matrix fidelity under thermal phase jitter and directional coupler imbalance ($\pm 0.5\sigma$ shaded) across all signed and pseudo-real architectures.}
 \label{fig:tolerance}
 \end{figure*}
@@ -170,18 +170,25 @@ We model thermal phase noise as a Gaussian perturbation
 \end{equation}
 and fabrication errors as deviations of the directional coupler splitting ratio from its nominal $50:50$ value. All signed architectures are tested using randomly generated real-valued target matrices ($N=4$).
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\columnwidth]{lo_drift_combined_errors.png}
+    \caption{Matrix fidelity under stochastic Local Oscillator phase jitter ($\pm 0.5\sigma$ shaded) across normal and pseudo-real architectures.}
+    \label{fig:lo_drift}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\columnwidth]{exp2_dac_quantization.png}
+    \caption{Matrix fidelity as a function of DAC resolution for $N=4$.}
+    \label{fig:dac}
+\end{figure}
+
 \subsection{Local Oscillator Drift}
 
 We evaluate the sensitivity of coherent architectures to deterministic and stochastic Local Oscillator (LO) phase variations, while keeping background fabrication and phase errors fixed at $\epsilon=0.05$ and $\sigma_\theta=2^\circ$.
 
 Coherent architectures are strongly affected by LO phase drift, whereas the incoherent Type~2 and Type~3 architectures are insensitive to it.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.88\columnwidth]{lo_drift_combined_errors.png}
-\caption{Matrix fidelity under stochastic Local Oscillator phase jitter ($\pm 0.5\sigma$ shaded) across normal and pseudo-real architectures.}
-\label{fig:lo_drift}
-\end{figure}
 
 \subsection{DAC Quantization}
 
@@ -190,13 +197,6 @@ We investigate the effect of finite DAC resolution by quantizing the phase-shift
 \Delta\theta = \frac{2\pi}{2^B},
 \end{equation}
 and measuring the resulting matrix fidelity for the three representative architectures.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.82\columnwidth]{exp2_dac_quantization.png}
-\caption{Matrix fidelity as a function of DAC resolution for $N=4$.}
-\label{fig:dac}
-\end{figure}
 
 The results indicate that approximately 8-bit phase control is sufficient, with higher resolutions providing little additional benefit.
 
@@ -210,7 +210,7 @@ using $L_{\mathrm{cpl}}=1.5$~dB and $L_{\mathrm{MZI}}=0.26$~dB. Matrix fidelity 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.62\textwidth]{exp3_scalability_analysis.png}
+\includegraphics[width=0.80\textwidth]{exp3_scalability_analysis.png}
 \caption{Optical loss and matrix fidelity as a function of matrix dimension.}
 \label{fig:scalability}
 \end{figure*}
@@ -223,7 +223,7 @@ Finally, we evaluate the application-level impact of the hardware imperfections 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.62\textwidth]{exp5_iris_task_accuracy.png}
+\includegraphics[width=0.85\textwidth]{exp5_iris_task_accuracy.png}
 \caption{Fisher Iris classification accuracy and matrix fidelity under increasing thermal phase noise.}
 \label{fig:iris}
 \end{figure*}
@@ -241,7 +241,7 @@ The analysis highlights different trade-offs among the considered architectures 
 %-----------------------------------------------------------------------------
 % BIBLIOGRAPHY
 %-----------------------------------------------------------------------------
-\vspace{-0.25cm}
+% \vspace{-0.25cm}
 \scriptsize
 \bibliography{bibliography}
 
