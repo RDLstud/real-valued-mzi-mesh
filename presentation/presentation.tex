@@ -314,7 +314,45 @@
     \vspace{-1cm}
     \begin{center}
         \includegraphics[width=0.75\textwidth,
-        keepaspectratio]{images/exp1_tolerance_all_meshes.png}
+        keepaspectratio]{images/exp1_tolerance_types023.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{1. Tolerance to Hardware Imperfections}
+\small
+\begin{columns}[T]
+    \column{0.42\textwidth}
+    \begin{block}{Main Results ($N=4$)}
+        \begin{itemize}
+            \item \textbf{Phase jitter:}
+            Type 0, Type 2 and Type 3 maintain
+            $\mathrm{corr} \geq 0.90$ up to
+            $\sigma_\theta \approx 3^\circ$.
+            \item \textbf{Coupler imbalance:}
+            Type 0, Type 2 and Type 3 maintain
+            $\mathrm{corr} \geq 0.90$ up to
+            $\epsilon \approx 0.050$.
+
+            \item Type 0 shows the highest tolerance.
+            \item GridUnitary shows the least tolerance.
+            \item Type 2 and Type 3 suffer when coupler imbalance  $\epsilon > 0.050$.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+
+    \centering
+    % \textbf{Key takeaway:}\\
+    % \textcolor{PoliBlue}{\textbf{Shallow meshes are not necessarily less robust.}}
+
+    \column{0.5\textwidth}
+    \vspace{-1cm}
+    \begin{center}
+        \includegraphics[width=0.75\textwidth,
+        keepaspectratio]{images/exp1_tolerance_pseudoreal.png}
     \end{center}
 
 \end{columns}

@@ -85,7 +85,7 @@ photonic/
 │       ├── calibration.py          # In-situ phase tuning & error compensation
 │       └── sweeps.py               # Tolerance grid-sweep utilities
 ├── experiments/                    # Dedicated benchmark & study scripts
-│   ├── 1_all_topologies_comparison.py     # Head-to-head comparison across all topologies
+│   ├── 1_tolerance_all_meshes.py          # Phase noise & coupler imbalance tolerance benchmark
 │   ├── 2_dac_and_power_study.py           # DAC resolution (4-12 bit) and CMOS driver power
 │   ├── 3_scalability_analysis.py          # Optical loss & noise degradation vs dimension N
 │   ├── 4_lo_drift_study.py                # Local Oscillator (LO) drift & jitter sensitivity
@@ -140,10 +140,10 @@ PYTHONPATH=src pytest tests/ -v
 
 Each script in the [`experiments/`](experiments/) directory is self-contained and generates publication-quality figures saved into `report/Images/` and `presentation/images/`:
 
-### 1. Unified Benchmark: All Topologies
-Evaluates expressivity on signed vs. positive matrices, LO drift sensitivity, thermal noise degradation, and hardware footprint across all five architectures:
+### 1. Hardware Tolerance Benchmark (Phase Noise & Coupler Imbalance)
+Evaluates matrix fidelity degradation under thermal phase jitter ($\sigma_\theta \in [0^\circ, 10^\circ]$) and directional coupler power splitting errors ($\epsilon \in [0.00, 0.20]$) across all signed architectures:
 ```bash
-PYTHONPATH=src python experiments/1_all_topologies_comparison.py
+PYTHONPATH=src python experiments/1_tolerance_all_meshes.py
 ```
 
 ### 2. DAC Quantization Resolution & Electronic Driver Power
