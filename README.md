@@ -2,7 +2,7 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-38%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-32%20passed-brightgreen.svg)](tests/)
 [![Paper DOI](https://img.shields.io/badge/DOI-10.34133%2Ficomputing.0047-orange.svg)](https://doi.org/10.34133/icomputing.0047)
 
 An open-source Python simulation framework and physical modeling toolkit for **Real-Valued Optical Matrix Computing** using simplified Mach-Zehnder Interferometer (MZI) meshes.
@@ -32,14 +32,14 @@ This framework models and benchmarks the five primary MZI mesh architectures:
 
 ## Comparative Architecture Overview
 
-| Architecture | Domain | Phase Shifters | Optical Depth | Detectors | Detection Scheme | LO Reference Arm |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ (I/Q) | Coherent Homodyne | **Required** |
-| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | Incoherent Direct Intensity | **None** |
-| **Type 2 (Subtractive SVD)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | Balanced Photodetection | **None** |
-| **Type 3 (Simplified Real)** | $\mathbb{R}^{N \times N}$ | **$N^2$** | **$N + 1$** | **$N + 1$** | Balanced Photodetection | **None** |
-| **Pseudo-Real (Grid)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $N$ | $N$ | In-Phase Homodyne | **Required** |
-| **Pseudo-Real (FFT Butterfly)** | $\mathbb{R}^{N \times N}$ | $N \log_2 N + N$ | $\log_2 N$ | $N$ | In-Phase Homodyne | **Required** |
+| Architecture | Domain | Phase Shifters | Optical Depth | Detectors | Detection Scheme |
+| :--- | :---: | :---: | :---: | :---: | :---: | 
+| **Type 0 (SVD Coherent)** | $\mathbb{C}^{N \times N}$ | $2N^2$ | $2N + 1$ | $2N$ (I/Q) | Coherent  | 
+| **Type 1 (Positive Real)** | $\mathbb{R}_{\ge 0}^{N \times N}$ | $N^2$ | $2N + 1$ | $N$ | Incoherent |
+| **Type 2 (Subtractive SVD)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $2N + 1$ | $N + 1$ | Incoherent |
+| **Type 3 (Simplified Real)** | $\mathbb{R}^{N \times N}$ | **$N^2$** | **$N + 1$** | **$N + 1$** | Incoherent | 
+| **Pseudo-Real (Grid)** | $\mathbb{R}^{N \times N}$ | $N^2$ | $N$ | $N$ | Coherent | 
+| **Pseudo-Real (FFT Butterfly)** | $\mathbb{R}^{N \times N}$ | $N \log_2 N + N$ | $\log_2 N$ | $N$ | Coherent | 
 
 ---
 
@@ -79,11 +79,7 @@ photonic/
 │   ├── mesh_type3.py               # Type 3: Proposed simplified real mesh (Depth N+1)
 │   ├── mesh_pseudo_real.py         # Pseudo-Real mesh: Grid, P-Grid, FFT, & Stacked-FFT
 │   ├── optimizer.py                # Figure of merit corr(T, M), L-BFGS-B, and PSO
-│   └── tolerance/                  # Physical tolerance & imperfection modeling
-│       ├── noise.py                # Phase jitter, DAC quantization, LO drift
-│       ├── benchmark.py            # Systematic noise sweeps across architectures
-│       ├── calibration.py          # In-situ phase tuning & error compensation
-│       └── sweeps.py               # Tolerance grid-sweep utilities
+│   └── noise.py                    # Phase jitter, DAC quantization, thermal crosstalk
 ├── experiments/                    # Dedicated benchmark & study scripts
 │   ├── 1_tolerance_all_meshes.py          # Phase noise & coupler imbalance tolerance benchmark
 │   ├── 2_dac_and_power_study.py           # DAC resolution (4-12 bit) and CMOS driver power
@@ -91,12 +87,12 @@ photonic/
 │   ├── 4_lo_drift_study.py                # Local Oscillator (LO) drift & jitter sensitivity
 │   ├── 5_iris_task_accuracy.py            # ONN Iris classification accuracy under noise
 │   └── 6_hardware_imperfections_study.py  # Coupler imbalance & loss tolerance + in-situ ONN
-├── tests/                          # Automated PyTest suite (38 unit & integration tests)
+├── tests/                          # Automated PyTest suite (32 unit & integration tests)
 │   ├── test_mzi_unit.py
 │   ├── test_mesh_types.py
 │   ├── test_mesh_pseudo_real.py
 │   ├── test_optimizer.py
-│   └── test_tolerance.py
+│   └── test_noise.py
 ├── report/                         # LaTeX scientific report & high-res images
 ├── presentation/                   # LaTeX Beamer presentation & slides
 ├── requirements.txt                # Python dependencies
@@ -128,7 +124,7 @@ pip install -r requirements.txt
 
 ## Running Unit Tests
 
-Run the complete test suite (38 unit tests covering all mesh classes, unitary properties, tolerances, and optimizers):
+Run the complete test suite (32 unit tests covering all mesh classes, unitary properties, noise models, and optimizers):
 
 ```bash
 PYTHONPATH=src pytest tests/ -v

@@ -69,7 +69,7 @@ Optical computing is a promising approach for accelerating linear algebra operat
 
 While most DNNs operate on \textbf{real-valued} matrices and vectors, many optical matrix-multiplication architectures are designed for complex-valued optical fields, introducing unnecessary physical overhead. This work investigates MZI-based architectures specifically for real-valued matrix computing, comparing coherent and incoherent approaches.
 
-We evaluate five representative MZI topologies in terms of computational fidelity, robustness to physical imperfections, optical loss, and power consumption, considering increasing matrix sizes up to $N=32$. The impact of these effects is also evaluated at the application level using the Fisher Iris classification dataset.
+We evaluate five representative MZI topologies in terms of computational fidelity, robustness to physical imperfections, optical loss, and power consumption, considering increasing matrix sizes. The impact of these effects is also evaluated at the application level using the Fisher Iris classification dataset.
 
 %-----------------------------------------------------------------------------
 % SECTION 2: ARCHITECTURAL FORMULATIONS & DETECTION PHYSICS
@@ -95,7 +95,7 @@ We evaluate five representative MZI topologies in terms of computational fidelit
 \hline \hline
 Type 0 (SVD) \cite{clements2016,shen2017} & Coherent & Complex & $2N + 1$ & $2N^2$ \Tstrut \\
 GridUnitary \cite{tian2022} & Coherent & Real & $N$ & $N(N-1)$ \\
-FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & $N\,\log_2N$ \\
+FFTUnitary \cite{tian2022} & Coherent & Real & $\bm{\log_2 N}$ & $\bm{N\,\log_2N}$ \\
 Type 1 & Incoherent & Non-negative & $2N + 1$ & $N^2$ \\
 Type 2 & Incoherent & Real & $2N + 1$ & $N^2$ \\
 \rowcolor{bluePoli!10}
@@ -140,16 +140,9 @@ Since the real-valued result corresponds to the real part of the optical field, 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.68\textwidth]{exp1_tolerance_all_meshes.png}
+\includegraphics[width=0.62\textwidth]{exp1_tolerance_all_meshes.png}
 \caption{Matrix fidelity under thermal phase jitter and directional coupler imbalance ($\pm 0.5\sigma$ shaded) across all signed and pseudo-real architectures.}
 \label{fig:tolerance}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.48\textwidth]{lo_drift_combined_errors.png}
-\caption{Matrix fidelity under stochastic Local Oscillator phase jitter ($\pm 0.5\sigma$ shaded) across normal and pseudo-real architectures.}
-\label{fig:lo_drift}
 \end{figure*}
 
 \subsection{Matrix Optimization, Compilation \& Regularization}
@@ -177,36 +170,18 @@ We model thermal phase noise as a Gaussian perturbation
 \end{equation}
 and fabrication errors as deviations of the directional coupler splitting ratio from its nominal $50:50$ value. All signed architectures are tested using randomly generated real-valued target matrices ($N=4$).
 
-
-% The results show that the architectures have significantly different sensitivity to the two error sources. In particular, the over-parameterized Type~0 architecture is more tolerant to coupler imbalance, while the shallower architectures reduce the accumulation of phase errors.
-
 \subsection{Local Oscillator Drift}
 
 We evaluate the sensitivity of coherent architectures to deterministic and stochastic Local Oscillator (LO) phase variations, while keeping background fabrication and phase errors fixed at $\epsilon=0.05$ and $\sigma_\theta=2^\circ$.
 
-
 Coherent architectures are strongly affected by LO phase drift, whereas the incoherent Type~2 and Type~3 architectures are insensitive to it.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.76\columnwidth]{exp2_dac_quantization.png}
-\caption{Matrix fidelity as a function of DAC resolution for $N=4$.}
-\label{fig:dac}
+\includegraphics[width=0.88\columnwidth]{lo_drift_combined_errors.png}
+\caption{Matrix fidelity under stochastic Local Oscillator phase jitter ($\pm 0.5\sigma$ shaded) across normal and pseudo-real architectures.}
+\label{fig:lo_drift}
 \end{figure}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.64\textwidth]{exp5_iris_task_accuracy.png}
-\caption{Fisher Iris classification accuracy and matrix fidelity under increasing thermal phase noise.}
-\label{fig:iris}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.64\textwidth]{exp3_scalability_analysis.png}
-\caption{Optical loss and matrix fidelity as a function of matrix dimension.}
-\label{fig:scalability}
-\end{figure*}
 
 \subsection{DAC Quantization}
 
@@ -215,6 +190,13 @@ We investigate the effect of finite DAC resolution by quantizing the phase-shift
 \Delta\theta = \frac{2\pi}{2^B},
 \end{equation}
 and measuring the resulting matrix fidelity for the three representative architectures.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\columnwidth]{exp2_dac_quantization.png}
+\caption{Matrix fidelity as a function of DAC resolution for $N=4$.}
+\label{fig:dac}
+\end{figure}
 
 The results indicate that approximately 8-bit phase control is sufficient, with higher resolutions providing little additional benefit.
 
@@ -226,13 +208,25 @@ We study the scalability of Type~0, Type~3, and FFTUnitary for matrix dimensions
 \end{equation}
 using $L_{\mathrm{cpl}}=1.5$~dB and $L_{\mathrm{MZI}}=0.26$~dB. Matrix fidelity is also evaluated under $\sigma_\theta=3^\circ$ phase jitter.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{exp3_scalability_analysis.png}
+\caption{Optical loss and matrix fidelity as a function of matrix dimension.}
+\label{fig:scalability}
+\end{figure*}
+
 The reduced depth of Type~3 and especially FFTUnitary results in lower optical loss and improved scaling compared with the deeper Type~0 architecture.
 
 \subsection{Fisher Iris Benchmark}
 
 Finally, we evaluate the application-level impact of the hardware imperfections using a 3-class linear classifier on the Fisher Iris dataset. The $3\times4$ weight matrix is embedded into a $4\times4$ photonic mesh.
-%, and a fixed TIA gain is calibrated under noise-free conditions before testing under increasing phase noise.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{exp5_iris_task_accuracy.png}
+\caption{Fisher Iris classification accuracy and matrix fidelity under increasing thermal phase noise.}
+\label{fig:iris}
+\end{figure*}
 
 The results show that classification accuracy remains robust to moderate hardware noise despite a substantially larger degradation in matrix fidelity, demonstrating that application-level performance can be considerably less sensitive to analog errors than the underlying matrix computation.
 
@@ -242,7 +236,7 @@ The results show that classification accuracy remains robust to moderate hardwar
 \section{Conclusions}
 \label{sec:conclusions}
 
-Eliminating complex-unitary over-parameterization significantly improves the physical scalability and noise tolerance of photonic matrix computing. Incoherent differential meshes (Type~3) provide complete structural immunity to LO drift, halving cascade depth and active power. With an $8.3$~dB transmission advantage at $N=32$, 8-bit DAC saturation, and neural accuracy matching coherent SVD, Type~3 establishes a scalable foundation for analog optical AI acceleration.
+The analysis highlights different trade-offs among the considered architectures for real-valued optical matrix computing. Type~3 provides a  more practical implementation for real-valued matrixes. FFTUnitary achieves the lowest optical depth. Type~0 remains the most general architecture, supporting arbitrary complex-valued matrix operations. The most suitable choice depends on the target application and on the trade-off between generality, implementation complexity, robustness, and scalability.
 
 %-----------------------------------------------------------------------------
 % BIBLIOGRAPHY

@@ -6,8 +6,8 @@ from photonic_mzi import (
     TypePseudoRealMZIMesh,
     fit_target_matrix,
     figure_of_merit_corr,
-    evaluate_phase_noise,
-    evaluate_dac_resolution,
+    apply_phase_noise,
+    apply_dac_quantization,
 )
 
 
@@ -88,22 +88,22 @@ def test_pseudo_real_imperfect_components():
     assert np.isrealobj(M)
 
 
-def test_pseudo_real_tolerance_sweeps():
-    """Verify integration with tolerance sweep functions (phase noise & DAC)."""
+def test_pseudo_real_noise_and_dac():
+    """Verify PseudoRealMZIMesh behavior under phase noise & DAC quantization."""
     N = 2
     mesh = PseudoRealMZIMesh(N)
     thetas = np.ones(mesh.num_params) * (np.pi / 3)
     T = mesh.forward(thetas)
 
-    # Phase noise sweep
-    res_noise = evaluate_phase_noise(mesh, thetas, T, noise_stds=[0.0, 0.05], num_trials=5)
-    assert len(res_noise["mean_corr"]) == 2
-    assert res_noise["mean_corr"][0] > 0.99
+    # Phase noise
+    noisy_th = apply_phase_noise(thetas, sigma=0.05, rng=np.random.default_rng(42))
+    corr_noise = figure_of_merit_corr(T, mesh.forward(noisy_th))
+    assert corr_noise > 0.90
 
-    # DAC sweep
-    res_dac = evaluate_dac_resolution(mesh, thetas, T, bit_depths=[6, 8, 12])
-    assert len(res_dac["corrs"]) == 3
-    assert res_dac["corrs"][-1] > 0.99
+    # DAC quantization
+    dac_th = apply_dac_quantization(thetas, bits=8)
+    corr_dac = figure_of_merit_corr(T, mesh.forward(dac_th))
+    assert corr_dac > 0.99
 
 
 def test_pseudo_real_internal_fitting_and_lo_drift():

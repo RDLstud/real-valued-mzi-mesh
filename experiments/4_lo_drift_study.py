@@ -39,6 +39,7 @@ from photonic_mzi import (
     PseudoRealMZIMesh,
     fit_target_matrix,
     figure_of_merit_corr,
+    apply_phase_noise,
 )
 
 MESH_KEYS = [
