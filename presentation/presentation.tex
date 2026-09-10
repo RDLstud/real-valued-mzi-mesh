@@ -359,7 +359,7 @@
 \end{frame}
 
 
-\begin{frame}{2. Local Oscillator Drift}
+\begin{frame}{2. Local Oscillator Noise}
 \small
 \begin{columns}[T]
 
@@ -367,12 +367,11 @@
 
     \begin{block}{Coherent}
         \begin{itemize}
-            \item Homodyne detection introduces a
-            $\cos(\Delta\phi_{\mathrm{LO}})$ dependence.
+            \item Homodyne detection requires interference with an optical Local Oscillator.
 
-            \item Only \textbf{$10^\circ$ of LO drift}
+            \item Only \textbf{$10^\circ$ of LO jitter} ($\sigma_{\mathrm{LO}}$)
             is enough to push Type 0 below Type 3
-            ($\mathrm{corr}=0.884$).
+            ($\mathrm{corr}=0.889$).
 
             \item Under stochastic phase jitter,
             coherent fidelity degrades rapidly.
@@ -385,11 +384,47 @@
         Type 2 and Type 3 are immune to LO noise: $\Delta\mathrm{corr}=0$
     \end{block}
 
-    \column{0.5\textwidth}
-    \vspace*{-1.35cm}
+    \column{0.52\textwidth}
+    \vspace{-0.2cm}
     \begin{center}
-        \includegraphics[width=0.79\textwidth,
-        keepaspectratio]{images/lo_drift_combined_errors.png}
+        \includegraphics[width=0.98\textwidth,
+        keepaspectratio]{images/lo_drift_types023.png}
+    \end{center}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{2. Local Oscillator Noise}
+\small
+\begin{columns}[T]
+
+    \column{0.42\textwidth}
+
+    \begin{block}{Coherent}
+        \begin{itemize}
+            \item Homodyne detection requires interference with an optical Local Oscillator.
+
+            \item Only \textbf{$10^\circ$ of LO jitter} ($\sigma_{\mathrm{LO}}$)
+            is enough to push Type 0 below Type 3
+            ($\mathrm{corr}=0.889$).
+
+            \item Under stochastic phase jitter,
+            coherent fidelity degrades rapidly.
+        \end{itemize}
+    \end{block}
+
+    \vspace{0.15cm}
+
+    \begin{block}{Incoherent}
+        Type 2 and Type 3 are immune to LO noise: $\Delta\mathrm{corr}=0$
+    \end{block}
+
+    \column{0.52\textwidth}
+    \vspace{-0.2cm}
+    \begin{center}
+        \includegraphics[width=0.98\textwidth,
+        keepaspectratio]{images/lo_drift_pseudoreal.png}
     \end{center}
 
 \end{columns}
@@ -499,9 +534,9 @@
         \textcolor{PoliBlue}{\textbf{Application accuracy is more robust than matrix fidelity.}}
 
         \column{0.46\textwidth}
-        \vspace*{-1.35cm}
+        \vspace*{-1.1cm}
         \begin{center}
-            \includegraphics[width=0.90\textwidth,
+            \includegraphics[height=6.0cm,
             keepaspectratio]{images/exp5_iris_task_accuracy.png}
         \end{center}
     \end{columns}

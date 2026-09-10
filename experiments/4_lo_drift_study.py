@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 """
-Test E: Local Oscillator (LO) Sensitivity & Degradation Study
-=============================================================
-Compares the impact of optical Local Oscillator (LO) phase drift between:
-  1. Type 0: Coherent SVD Mesh (2N^2 phase shifters, homodyne field detection with LO)
-  2. GridUnitary: Coherent Pseudo-Real Clements Mesh (N(N-1) phase shifters, homodyne detection with LO)
-  3. FFTUnitary: Coherent Pseudo-Real Butterfly Mesh (N log2(N) phase shifters, homodyne detection with LO)
-  4. Type 3: Incoherent Simplified Mesh (N^2 phase shifters, balanced optical power subtraction, NO LO)
+Test 4: Local Oscillator (LO) Sensitivity & Drift Benchmark
+===========================================================
+Evaluates matrix fidelity under optical Local Oscillator (LO) phase jitter
+in a realistic coupled physical defects environment:
+  - Fixed directional coupler imbalance: epsilon = 0.05 (5%)
+  - Thermal phase jitter: sigma_theta = 2.0 degrees
+
+Evaluates all 5 signed photonic architectures:
+  1. Type 0: Coherent SVD mesh (homodyne detection with LO)
+  2. GridUnitary: Pseudo-real Clements mesh (homodyne detection with LO)
+  3. FFTUnitary: Pseudo-real Butterfly mesh (homodyne detection with LO)
+  4. Type 2: Incoherent Reference mesh (balanced power detection, NO LO)
+  5. Type 3: Incoherent Differential mesh (balanced power detection, NO LO)
 
 Evaluates:
-  (a) Deterministic LO phase rotation: Delta phi_LO in [0, pi] rad (0 deg to 180 deg)
-  (b) Stochastic LO phase jitter: sigma_LO in [0, 0.5] rad
-  (c) Compound degradation: Internal phase noise (sigma_theta = 0.05 rad) + LO jitter
+  - Stochastic LO phase jitter: sigma_LO in [0, 30] deg
+  - Multi-target statistical benchmarking (mean and std across targets)
+  - Persistent caching in experiments/data/exp4_lo_drift_data.npz
+  - Standard deviation visualization modes: types023, pseudoreal, all, none
 """
 
 import sys
-import argparse
 import time
+import argparse
 from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -26,266 +34,336 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from photonic_mzi import (
     Type0MZIMesh,
+    Type2MZIMesh,
     Type3MZIMesh,
-    GridUnitaryMZIMesh,
-    FFTUnitaryMZIMesh,
+    PseudoRealMZIMesh,
+    fit_target_matrix,
     figure_of_merit_corr,
-    apply_phase_noise,
-    compare_lo_drift_sensitivity,
 )
 
+MESH_KEYS = [
+    "Type 0",
+    "GridUnitary",
+    "FFTUnitary",
+    "Type 2",
+    "Type 3",
+]
 
-def run_lo_drift_study(
-    N: int = 4,
-    num_trials: int = 30,
-    seed: int = 42,
-    output_dir: Path = None,
-):
-    print("=" * 80)
-    print(f"TEST E: LOCAL OSCILLATOR (LO) SENSITIVITY & COHERENT VS INCOHERENT COMPARISON")
-    print(f"Matrix Dimension: {N}x{N} | Monte Carlo Trials: {num_trials} | Seed: {seed}")
-    print("=" * 80)
+COLORS = {
+    "Type 0": "#1f77b4",       # Blue
+    "GridUnitary": "#9467bd",  # Purple
+    "FFTUnitary": "#d62728",   # Red
+    "Type 2": "#ff7f0e",      # Orange
+    "Type 3": "#2ca02c",      # Green
+}
 
-    if output_dir is None:
-        output_dir = Path(__file__).resolve().parent.parent / "report" / "Images"
-    output_dir.mkdir(parents=True, exist_ok=True)
+MARKERS = {
+    "Type 0": "o",
+    "GridUnitary": "^",
+    "FFTUnitary": "d",
+    "Type 2": "v",
+    "Type 3": "s",
+}
 
+LINESTYLES = {
+    "Type 0": "-",
+    "GridUnitary": "-.",
+    "FFTUnitary": ":",
+    "Type 2": "--",
+    "Type 3": "-",
+}
+
+
+def compute_target_worker(args):
+    t_idx, N, eps_fixed, sigma_th_deg, num_trials, seed_base = args
+    seed = seed_base + t_idx * 37
     rng = np.random.default_rng(seed)
     T_target = rng.uniform(-0.5, 0.5, size=(N, N))
+    sigma_th_rad = np.deg2rad(sigma_th_deg)
 
-    print("\n1. Compiling target matrix onto all 4 architectures...")
-    # 1. Type 0
-    t0_mesh = Type0MZIMesh(N)
-    fit_t0 = t0_mesh.fit_target_matrix(T_target, max_iter=250, n_restarts=6, seed=seed)
-    th_t0, s_t0 = fit_t0["thetas"], fit_t0["sigma"]
-    print(f"   [Type 0 SVD]        Baseline corr: {fit_t0['corr']:.4f} | MZI: {2 * N*(N-1)//2 + N} | Depth: {2*N + 1}")
-
-    # 2. GridUnitary (Clements Pseudo-Real)
-    grid_mesh = GridUnitaryMZIMesh(N)
-    fit_grid = grid_mesh.fit_target_matrix(T_target, max_iter=250, n_restarts=6, seed=seed)
-    th_grid = fit_grid["thetas"]
-    print(f"   [GridUnitary]       Baseline corr: {fit_grid['corr']:.4f} | MZI: {grid_mesh.num_mzis} | Depth: {grid_mesh.depth}")
-
-    # 3. FFTUnitary (Butterfly Pseudo-Real)
-    fft_mesh = FFTUnitaryMZIMesh(N)
-    fit_fft = fft_mesh.fit_target_matrix(T_target, max_iter=250, n_restarts=6, seed=seed)
-    th_fft = fit_fft["thetas"]
-    print(f"   [FFTUnitary]        Baseline corr: {fit_fft['corr']:.4f} | MZI: {fft_mesh.num_mzis} | Depth: {fft_mesh.depth}")
-
-    # 4. Type 3 (Incoherent Unistochastic)
-    t3_mesh = Type3MZIMesh(N)
-    fit_t3 = t3_mesh.fit_target_matrix(T_target, max_iter=250, n_restarts=6, seed=seed)
-    th_t3 = fit_t3["thetas"]
-    print(f"   [Type 3 Incoherent] Baseline corr: {fit_t3['corr']:.4f} | MZI: {t3_mesh.num_mzis} | Depth: {t3_mesh.depth} (NO LO!)")
-
-    # -------------------------------------------------------------------------
-    # PART A: Deterministic LO Phase Drift Sweep (0 to 180 degrees)
-    # -------------------------------------------------------------------------
-    print("\n2. Executing Deterministic LO Phase Drift Sweep (Delta phi_LO in [0, pi])...")
     drift_deg = np.linspace(0.0, 180.0, 37)
     drift_rad = np.radians(drift_deg)
 
-    corr_det_t0 = []
-    corr_det_grid = []
-    corr_det_fft = []
-    corr_det_t3 = []
+    sigma_lo_deg = np.linspace(0.0, 30.0, 13)
+    sigma_lo_rad = np.radians(sigma_lo_deg)
 
+    # 1. Nominal fits on ideal chip
+    m0_ideal = Type0MZIMesh(N)
+    f0 = m0_ideal.fit_target_matrix(T_target, max_iter=250, n_restarts=4, seed=seed)
+
+    m_grid_ideal = PseudoRealMZIMesh(N, topology="grid")
+    f_grid = m_grid_ideal.fit_target_matrix(T_target, max_iter=250, n_restarts=4, seed=seed)
+
+    m_fft_ideal = PseudoRealMZIMesh(N, topology="fft")
+    f_fft = m_fft_ideal.fit_target_matrix(T_target, max_iter=250, n_restarts=4, seed=seed)
+
+    f2 = fit_target_matrix(T_target, mesh_type="type2", method="scipy", max_iter=250, n_restarts=4)
+    f3 = fit_target_matrix(T_target, mesh_type="type3", method="scipy", max_iter=250, n_restarts=4)
+
+    # 2. Hardware instances with fixed coupler imbalance
+    m0_hw = Type0MZIMesh(N, epsilon=eps_fixed)
+    mg_hw = PseudoRealMZIMesh(N, topology="grid", epsilon=eps_fixed)
+    mf_hw = PseudoRealMZIMesh(N, topology="fft", epsilon=eps_fixed)
+    m2_hw = Type2MZIMesh(N, epsilon=eps_fixed)
+    m3_hw = Type3MZIMesh(N, epsilon=eps_fixed)
+
+    # Sweep A: Deterministic LO Drift
+    c_det = {k: [] for k in MESH_KEYS}
     for lo in drift_rad:
-        # Type 0
-        M0 = np.real(t0_mesh.forward(th_t0, sigma=s_t0, lo_drift=lo))
-        corr_det_t0.append(figure_of_merit_corr(T_target, M0))
+        t0, tg, tf, t2, t3 = [], [], [], [], []
+        for _ in range(num_trials):
+            p0_noisy = f0["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f0["thetas"]))
+            M0 = np.real(m0_hw.forward(p0_noisy, sigma=f0["sigma"], lo_drift=lo))
+            t0.append(figure_of_merit_corr(T_target, M0))
 
-        # GridUnitary
-        Mg = grid_mesh.forward(th_grid, lo_drift=lo)
-        corr_det_grid.append(figure_of_merit_corr(T_target, Mg))
+            pg_noisy = f_grid["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f_grid["thetas"]))
+            Mg = mg_hw.forward(pg_noisy, lo_drift=lo)
+            tg.append(figure_of_merit_corr(T_target, Mg))
 
-        # FFTUnitary
-        Mf = fft_mesh.forward(th_fft, lo_drift=lo)
-        corr_det_fft.append(figure_of_merit_corr(T_target, Mf))
+            pf_noisy = f_fft["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f_fft["thetas"]))
+            Mf = mf_hw.forward(pf_noisy, lo_drift=lo)
+            tf.append(figure_of_merit_corr(T_target, Mf))
 
-        # Type 3 (completely unaffected)
-        M3 = t3_mesh.forward(th_t3)
-        corr_det_t3.append(figure_of_merit_corr(T_target, M3))
+            p2_noisy = f2["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f2["thetas"]))
+            M2 = m2_hw.forward(p2_noisy)
+            t2.append(figure_of_merit_corr(T_target, M2))
 
-    # -------------------------------------------------------------------------
-    # PART B: Stochastic LO Jitter Sweep (Monte Carlo)
-    # -------------------------------------------------------------------------
-    print("3. Executing Stochastic LO Jitter Sweep (sigma_LO in [0, 0.5] rad)...")
-    sigma_lo_rad = np.array([0.0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50])
-    sigma_lo_deg = np.degrees(sigma_lo_rad)
+            p3_noisy = f3["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f3["thetas"]))
+            M3 = m3_hw.forward(p3_noisy)
+            t3.append(figure_of_merit_corr(T_target, M3))
 
-    stoch_results = {
-        "type0": {"means": [], "stds": []},
-        "grid": {"means": [], "stds": []},
-        "fft": {"means": [], "stds": []},
-        "type3": {"means": [], "stds": []},
-    }
+        c_det["Type 0"].append(np.mean(t0))
+        c_det["GridUnitary"].append(np.mean(tg))
+        c_det["FFTUnitary"].append(np.mean(tf))
+        c_det["Type 2"].append(np.mean(t2))
+        c_det["Type 3"].append(np.mean(t3))
 
+    # Sweep B: Stochastic LO Jitter
+    c_stoch = {k: [] for k in MESH_KEYS}
     for s_lo in sigma_lo_rad:
-        c0_list, cg_list, cf_list, c3_list = [], [], [], []
+        t0, tg, tf, t2, t3 = [], [], [], [], []
         for _ in range(num_trials):
             lo_val = float(rng.normal(0.0, s_lo)) if s_lo > 0.0 else 0.0
 
-            M0 = np.real(t0_mesh.forward(th_t0, sigma=s_t0, lo_drift=lo_val))
-            c0_list.append(figure_of_merit_corr(T_target, M0))
+            p0_noisy = f0["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f0["thetas"]))
+            M0 = np.real(m0_hw.forward(p0_noisy, sigma=f0["sigma"], lo_drift=lo_val))
+            t0.append(figure_of_merit_corr(T_target, M0))
 
-            Mg = grid_mesh.forward(th_grid, lo_drift=lo_val)
-            cg_list.append(figure_of_merit_corr(T_target, Mg))
+            pg_noisy = f_grid["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f_grid["thetas"]))
+            Mg = mg_hw.forward(pg_noisy, lo_drift=lo_val)
+            tg.append(figure_of_merit_corr(T_target, Mg))
 
-            Mf = fft_mesh.forward(th_fft, lo_drift=lo_val)
-            cf_list.append(figure_of_merit_corr(T_target, Mf))
+            pf_noisy = f_fft["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f_fft["thetas"]))
+            Mf = mf_hw.forward(pf_noisy, lo_drift=lo_val)
+            tf.append(figure_of_merit_corr(T_target, Mf))
 
-            M3 = t3_mesh.forward(th_t3)
-            c3_list.append(figure_of_merit_corr(T_target, M3))
+            p2_noisy = f2["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f2["thetas"]))
+            M2 = m2_hw.forward(p2_noisy)
+            t2.append(figure_of_merit_corr(T_target, M2))
 
-        for key, vals in zip(["type0", "grid", "fft", "type3"], [c0_list, cg_list, cf_list, c3_list]):
-            stoch_results[key]["means"].append(float(np.mean(vals)))
-            stoch_results[key]["stds"].append(float(np.std(vals)))
+            p3_noisy = f3["thetas"] + rng.normal(0.0, sigma_th_rad, size=len(f3["thetas"]))
+            M3 = m3_hw.forward(p3_noisy)
+            t3.append(figure_of_merit_corr(T_target, M3))
 
-    # -------------------------------------------------------------------------
-    # PART C: Coupled Global Stochastic Noise (sigma_theta = sigma_LO = sigma)
-    # -------------------------------------------------------------------------
-    print("4. Executing Coupled Global Stochastic Noise Test (sigma_theta = sigma_LO = sigma)...")
-    sigma_global_rad = np.array([0.0, 0.02, 0.05, 0.08, 0.12, 0.16, 0.20, 0.25])
-    sigma_global_deg = np.degrees(sigma_global_rad)
+        c_stoch["Type 0"].append(np.mean(t0))
+        c_stoch["GridUnitary"].append(np.mean(tg))
+        c_stoch["FFTUnitary"].append(np.mean(tf))
+        c_stoch["Type 2"].append(np.mean(t2))
+        c_stoch["Type 3"].append(np.mean(t3))
 
-    comp_results = {
-        "type3": {"means": [], "stds": []},
-        "type0": {"means": [], "stds": []},
-        "grid": {"means": [], "stds": []},
-        "fft": {"means": [], "stds": []},
-    }
+    return t_idx, c_det, c_stoch
 
-    for s in sigma_global_rad:
-        c0_list, cg_list, cf_list, c3_list = [], [], [], []
-        for _ in range(num_trials):
-            lo_val = float(rng.normal(0.0, s)) if s > 0.0 else 0.0
 
-            nth_0 = apply_phase_noise(th_t0, sigma=s, rng=rng) if s > 0.0 else th_t0.copy()
-            M0 = np.real(t0_mesh.forward(nth_0, sigma=s_t0, lo_drift=lo_val))
-            c0_list.append(figure_of_merit_corr(T_target, M0))
+def load_or_compute_data(
+    N: int = 4,
+    num_targets: int = 6,
+    num_trials: int = 25,
+    eps_fixed: float = 0.05,
+    sigma_th_deg: float = 2.0,
+    seed_base: int = 42,
+    recompute: bool = False,
+):
+    cache_dir = Path(__file__).resolve().parent / "data"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_dir / "exp4_lo_drift_data.npz"
 
-            nth_g = apply_phase_noise(th_grid, sigma=s, rng=rng) if s > 0.0 else th_grid.copy()
-            Mg = grid_mesh.forward(nth_g, lo_drift=lo_val)
-            cg_list.append(figure_of_merit_corr(T_target, Mg))
+    drift_deg = np.linspace(0.0, 180.0, 37)
+    sigma_lo_deg = np.linspace(0.0, 30.0, 13)
 
-            nth_f = apply_phase_noise(th_fft, sigma=s, rng=rng) if s > 0.0 else th_fft.copy()
-            Mf = fft_mesh.forward(nth_f, lo_drift=lo_val)
-            cf_list.append(figure_of_merit_corr(T_target, Mf))
+    if cache_file.exists() and not recompute:
+        print(f"[+] Loading cached LO benchmark data from: {cache_file}")
+        data = np.load(cache_file)
+        mean_det = {k: data[f"mean_det_{k}"] for k in MESH_KEYS}
+        std_det = {k: data[f"std_det_{k}"] for k in MESH_KEYS}
+        mean_stoch = {k: data[f"mean_stoch_{k}"] for k in MESH_KEYS}
+        std_stoch = {k: data[f"std_stoch_{k}"] for k in MESH_KEYS}
+        return drift_deg, sigma_lo_deg, mean_det, std_det, mean_stoch, std_stoch
 
-            # Type 3 has NO LO: it only experiences internal phase noise on its phase shifters
-            nth_3 = apply_phase_noise(th_t3, sigma=s, rng=rng) if s > 0.0 else th_t3.copy()
-            M3 = t3_mesh.forward(nth_3)
-            c3_list.append(figure_of_merit_corr(T_target, M3))
+    print(f"[!] Computing LO benchmark from scratch across {num_targets} random targets in parallel...")
+    t_start = time.time()
 
-        for key, vals in zip(["type0", "grid", "fft", "type3"], [c0_list, cg_list, cf_list, c3_list]):
-            comp_results[key]["means"].append(float(np.mean(vals)))
-            comp_results[key]["stds"].append(float(np.std(vals)))
+    worker_args = [
+        (t_idx, N, eps_fixed, sigma_th_deg, num_trials, seed_base)
+        for t_idx in range(num_targets)
+    ]
 
-    # -------------------------------------------------------------------------
-    # PRINT SUMMARY TABLES
-    # -------------------------------------------------------------------------
-    print("\n" + "=" * 80)
-    print("TABLE 1: PURE STOCHASTIC LO JITTER (sigma_theta = 0)")
-    print(f"{'LO Jitter (deg)':>15} | {'Type 3 (Incoh)':>14} | {'Type 0 (SVD)':>13} | {'GridUnitary':>13} | {'FFTUnitary':>13}")
-    print("-" * 80)
-    for deg, m3, m0, mg, mf in zip(
-        sigma_lo_deg,
-        stoch_results["type3"]["means"],
-        stoch_results["type0"]["means"],
-        stoch_results["grid"]["means"],
-        stoch_results["fft"]["means"],
-    ):
-        print(f"{deg:15.1f} | {m3:14.4f} | {m0:13.4f} | {mg:13.4f} | {mf:13.4f}")
-    print("=" * 80)
+    with ProcessPoolExecutor(max_workers=min(num_targets, 12)) as executor:
+        results = list(executor.map(compute_target_worker, worker_args))
 
-    print("\n" + "=" * 80)
-    print("TABLE 2: COUPLED GLOBAL NOISE (sigma_theta = sigma_LO = sigma)")
-    print(f"{'Global Noise (deg)':>18} | {'Type 3 (Incoh)':>14} | {'Type 0 (SVD)':>13} | {'GridUnitary':>13} | {'FFTUnitary':>13}")
-    print("-" * 80)
-    for deg, m3, m0, mg, mf in zip(
-        sigma_global_deg,
-        comp_results["type3"]["means"],
-        comp_results["type0"]["means"],
-        comp_results["grid"]["means"],
-        comp_results["fft"]["means"],
-    ):
-        print(f"{deg:18.1f} | {m3:14.4f} | {m0:13.4f} | {mg:13.4f} | {mf:13.4f}")
-    print("=" * 80)
+    det_runs = {k: np.zeros((num_targets, len(drift_deg))) for k in MESH_KEYS}
+    stoch_runs = {k: np.zeros((num_targets, len(sigma_lo_deg))) for k in MESH_KEYS}
 
-    # -------------------------------------------------------------------------
-    # PLOTTING
-    # -------------------------------------------------------------------------
-    fig, axes = plt.subplots(1, 3, figsize=(18, 5.2), dpi=300)
+    for t_idx, c_det, c_stoch in results:
+        for k in MESH_KEYS:
+            det_runs[k][t_idx] = c_det[k]
+            stoch_runs[k][t_idx] = c_stoch[k]
 
-    colors = {
-        "type3": "#1f77b4",     # Blue
-        "type0": "#d62728",     # Red
-        "grid": "#2ca02c",      # Green
-        "fft": "#9467bd",       # Purple
-    }
+    mean_det = {k: np.mean(det_runs[k], axis=0) for k in MESH_KEYS}
+    std_det = {k: np.std(det_runs[k], axis=0) for k in MESH_KEYS}
+    mean_stoch = {k: np.mean(stoch_runs[k], axis=0) for k in MESH_KEYS}
+    std_stoch = {k: np.std(stoch_runs[k], axis=0) for k in MESH_KEYS}
 
-    labels = {
-        "type3": "Type 3: Incoherent (NO LO)",
-        "type0": "Type 0: Coherent SVD",
-        "grid": "GridUnitary (Clements)",
-        "fft": "FFTUnitary (Butterfly)",
-    }
+    np.savez(
+        cache_file,
+        drift_deg=drift_deg,
+        sigma_lo_deg=sigma_lo_deg,
+        **{f"det_runs_{k}": det_runs[k] for k in MESH_KEYS},
+        **{f"stoch_runs_{k}": stoch_runs[k] for k in MESH_KEYS},
+        **{f"mean_det_{k}": mean_det[k] for k in MESH_KEYS},
+        **{f"std_det_{k}": std_det[k] for k in MESH_KEYS},
+        **{f"mean_stoch_{k}": mean_stoch[k] for k in MESH_KEYS},
+        **{f"std_stoch_{k}": std_stoch[k] for k in MESH_KEYS},
+    )
+    print(f"[+] Saved computed data to: {cache_file} (took {time.time() - t_start:.1f}s)")
+    return drift_deg, sigma_lo_deg, mean_det, std_det, mean_stoch, std_stoch
 
-    # Panel 1: Deterministic LO Phase Drift
-    ax1 = axes[0]
-    ax1.plot(drift_deg, corr_det_t3, lw=2.5, color=colors["type3"], label=labels["type3"])
-    ax1.plot(drift_deg, corr_det_t0, lw=2.0, linestyle="--", color=colors["type0"], label=labels["type0"])
-    ax1.plot(drift_deg, corr_det_grid, lw=2.0, linestyle="-.", color=colors["grid"], label=labels["grid"])
-    ax1.plot(drift_deg, corr_det_fft, lw=2.0, linestyle=":", color=colors["fft"], label=labels["fft"])
-    ax1.axhline(0.0, color="gray", lw=0.8, linestyle=":")
-    ax1.set_title(r"(a) Deterministic LO Phase Drift ($\sigma_\theta = 0$)", fontweight="bold", fontsize=11)
-    ax1.set_xlabel(r"LO Phase Offset $\Delta\phi_{\mathrm{LO}}$ (degrees)", fontsize=10)
-    ax1.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=10)
-    ax1.set_ylim(-1.05, 1.05)
-    ax1.grid(True, alpha=0.3)
-    ax1.legend(loc="lower left", fontsize=8.5)
 
-    # Panel 2: Stochastic LO Jitter (Monte Carlo)
-    ax2 = axes[1]
-    for k in ["type3", "type0", "grid", "fft"]:
-        means = np.array(stoch_results[k]["means"])
-        stds = np.array(stoch_results[k]["stds"])
-        ax2.plot(sigma_lo_deg, means, marker="o" if k == "type3" else "^", lw=2.2, ms=5, color=colors[k], label=labels[k])
-        ax2.fill_between(sigma_lo_deg, means - stds, means + stds, color=colors[k], alpha=0.15)
-    ax2.set_title(r"(b) Pure Stochastic LO Jitter ($\sigma_\theta = 0$)", fontweight="bold", fontsize=11)
-    ax2.set_xlabel(r"LO Phase Noise $\sigma_{\mathrm{LO}}$ (degrees)", fontsize=10)
-    ax2.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=10)
-    ax2.set_ylim(-0.1, 1.05)
-    ax2.grid(True, alpha=0.3)
-    ax2.legend(loc="lower left", fontsize=8.5)
+def plot_single_stoch(
+    sigma_lo_deg,
+    mean_stoch,
+    std_stoch,
+    std_mode: str = "none",
+    filename: str = "lo_drift_stoch.png",
+    figsize: tuple = (6.2, 4.8),
+):
+    """
+    Plots the single-panel Stochastic LO Phase Jitter benchmark.
+    Exports to both presentation/images/ and report/Images/.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    report_dir = repo_root / "report" / "Images"
+    presentation_dir = repo_root / "presentation" / "images"
 
-    # Panel 3: Coupled Global Noise (Internal + LO simultaneously)
-    ax3 = axes[2]
-    for k in ["type3", "type0", "grid", "fft"]:
-        means = np.array(comp_results[k]["means"])
-        stds = np.array(comp_results[k]["stds"])
-        ax3.plot(sigma_global_deg, means, marker="s" if k == "type3" else "v", lw=2.2, ms=5, color=colors[k], label=labels[k])
-        ax3.fill_between(sigma_global_deg, means - stds, means + stds, color=colors[k], alpha=0.15)
-    ax3.set_title(r"(c) Coupled Global Noise ($\sigma_\theta = \sigma_{\mathrm{LO}} = \sigma$)", fontweight="bold", fontsize=11)
-    ax3.set_xlabel(r"Global Phase Noise $\sigma$ (degrees)", fontsize=10)
-    ax3.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=10)
-    ax3.set_ylim(-0.1, 1.05)
-    ax3.grid(True, alpha=0.3)
-    ax3.legend(loc="lower left", fontsize=8.5)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    presentation_dir.mkdir(parents=True, exist_ok=True)
+
+    def should_fill(k: str) -> bool:
+        if std_mode in ["all", "all_half"]:
+            return True
+        elif std_mode == "types023":
+            return k in ["Type 0", "Type 2", "Type 3"]
+        elif std_mode == "pseudoreal":
+            return k in ["GridUnitary", "FFTUnitary"]
+        return False
+
+    if std_mode in ["pseudoreal", "all_half"]:
+        title_suffix = r" ($\pm 0.5\sigma$ shaded)"
+    elif std_mode != "none":
+        title_suffix = r" ($\pm 1\sigma$ shaded)"
+    else:
+        title_suffix = ""
+
+    fig, ax = plt.subplots(figsize=figsize, dpi=300)
+
+    for k in MESH_KEYS:
+        lw = 2.4 if "Type 3" in k else (2.1 if "Type 0" in k else 1.7)
+        ms = 6.5 if "Type 3" in k else 5.5
+        m = mean_stoch[k]
+        s = std_stoch[k]
+        ax.plot(
+            sigma_lo_deg,
+            m,
+            label=k,
+            color=COLORS[k],
+            marker=MARKERS[k],
+            markersize=ms,
+            linewidth=lw,
+            linestyle=LINESTYLES[k],
+            markeredgewidth=1.1,
+            markeredgecolor="white",
+        )
+        if should_fill(k):
+            if std_mode == "all_half":
+                s_plot = s * 0.5
+            elif std_mode == "pseudoreal":
+                s_plot = s * 0.5
+            elif k in ["GridUnitary", "FFTUnitary"]:
+                s_plot = s * 0.5
+            else:
+                s_plot = s
+            ax.fill_between(
+                sigma_lo_deg,
+                np.clip(m - s_plot, 0.0, 1.0),
+                np.clip(m + s_plot, 0.0, 1.0),
+                color=COLORS[k],
+                alpha=0.18,
+            )
+
+    ax.set_title(r"Stochastic LO Phase Jitter" + title_suffix, fontsize=12, fontweight="bold", pad=10)
+    ax.set_xlabel(r"LO Phase Jitter Standard Deviation $\sigma_{\mathrm{LO}}$ [degrees]" + "\n" + r"(Coupler $\epsilon = 0.05$, Phase Jitter $\sigma_\theta = 2^\circ$)", fontsize=10.5, labelpad=7)
+    ax.set_ylabel(r"Matrix Fidelity $\mathcal{F} = \mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=11)
+    ax.set_xlim(0, 30)
+    ax.set_ylim(0.20, 1.02)
+    ax.grid(True, linestyle="--", alpha=0.45)
+    ax.legend(loc="lower left", fontsize=9.5, framealpha=0.95, edgecolor="#cccccc")
 
     plt.tight_layout()
-    plot_file = output_dir / "lo_drift_combined_errors.png"
-    plt.savefig(plot_file, bbox_inches="tight")
-    plt.close()
-    print(f"\nSaved publication-quality figure to:\n  - {plot_file}")
+
+    rep_file = report_dir / filename
+    pres_file = presentation_dir / filename
+
+    fig.savefig(rep_file, bbox_inches="tight")
+    fig.savefig(pres_file, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[+] Saved single-panel plot to:\n  - {rep_file}\n  - {pres_file}")
+
+
+def print_quantitative_summary(sigma_lo_deg, mean_stoch, std_stoch):
+    print("\n" + "=" * 92)
+    print("QUANTITATIVE SUMMARY: STOCHASTIC LO JITTER (Selected Sigmas)")
+    print(f"{'Mesh':<14} | {'0 deg (mean±std)':<20} | {'5 deg (mean±std)':<20} | {'10 deg (mean±std)':<20} | {'30 deg (mean±std)':<20}")
+    print("-" * 92)
+    idx_s0 = 0
+    idx_s5 = 2
+    idx_s10 = 4
+    idx_s30 = 12
+    for k in MESH_KEYS:
+        ss0 = f"{mean_stoch[k][idx_s0]:.3f} ± {std_stoch[k][idx_s0]:.3f}"
+        ss5 = f"{mean_stoch[k][idx_s5]:.3f} ± {std_stoch[k][idx_s5]:.3f}"
+        ss10 = f"{mean_stoch[k][idx_s10]:.3f} ± {std_stoch[k][idx_s10]:.3f}"
+        ss30 = f"{mean_stoch[k][idx_s30]:.3f} ± {std_stoch[k][idx_s30]:.3f}"
+        print(f"{k:<14} | {ss0:<20} | {ss5:<20} | {ss10:<20} | {ss30:<20}")
+    print("=" * 92)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="LO Drift Sensitivity Benchmark with Standard Deviation")
+    parser.add_argument("--recompute", action="store_true", help="Recompute data instead of loading cache")
+    parser.add_argument("--std-mode", type=str, default="all_half", choices=["types023", "pseudoreal", "all", "all_half", "none"])
+    parser.add_argument("--generate-all", action="store_true", help="Generate all single-panel stochastic figures")
+    args = parser.parse_args()
+
+    drift_deg, sigma_lo_deg, mean_det, std_det, mean_stoch, std_stoch = load_or_compute_data(recompute=args.recompute)
+    print_quantitative_summary(sigma_lo_deg, mean_stoch, std_stoch)
+
+    if args.generate_all:
+        print("\n[+] Generating all single-panel figure variations (Panel B only)...")
+        plot_single_stoch(sigma_lo_deg, mean_stoch, std_stoch, std_mode="types023", filename="lo_drift_types023.png")
+        plot_single_stoch(sigma_lo_deg, mean_stoch, std_stoch, std_mode="pseudoreal", filename="lo_drift_pseudoreal.png")
+        plot_single_stoch(sigma_lo_deg, mean_stoch, std_stoch, std_mode="all_half", filename="lo_drift_combined_errors.png")
+    else:
+        plot_single_stoch(sigma_lo_deg, mean_stoch, std_stoch, std_mode=args.std_mode, filename="lo_drift_combined_errors.png")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="LO Drift Sensitivity & Coherent vs Incoherent Benchmark")
-    parser.add_argument("--dim", type=int, default=4, help="Matrix dimension N (default: 4)")
-    parser.add_argument("--trials", type=int, default=30, help="Monte Carlo trials per step (default: 30)")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42)")
-    args = parser.parse_args()
-
-    run_lo_drift_study(N=args.dim, num_trials=args.trials, seed=args.seed)
+    main()

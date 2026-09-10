@@ -219,7 +219,7 @@ def run_tolerance_benchmark(
     }
 
     def should_fill(arch_name: str) -> bool:
-        if std_mode == "all":
+        if std_mode in ("all", "all_half"):
             return True
         if std_mode in ("key", "key+fft", "key+grid", "types", "types023"):
             if "Type 0" in arch_name or "Type 3" in arch_name:
@@ -237,7 +237,12 @@ def run_tolerance_benchmark(
 
     active_keys = [k for k in mesh_keys if should_fill(k)] if only_selected else mesh_keys
 
-    title_suffix = r" ($\pm 1\sigma$ shaded)" if std_mode != "none" else ""
+    if std_mode in ("pseudoreal", "grid+fft", "all_half"):
+        title_suffix = r" ($\pm 0.5\sigma$ shaded)"
+    elif std_mode != "none":
+        title_suffix = r" ($\pm 1\sigma$ shaded)"
+    else:
+        title_suffix = ""
 
     def clean_name(k: str) -> str:
         return k.split(" (")[0]
@@ -264,10 +269,11 @@ def run_tolerance_benchmark(
             markeredgecolor="white",
         )
         if should_fill(k):
+            s_p = std_phase[k] * 0.5 if (std_mode == "all_half" or "Grid" in k or "FFT" in k) else std_phase[k]
             ax1_h.fill_between(
                 sigmas_deg,
-                np.clip(mean_phase[k] - std_phase[k], 0, 1),
-                np.clip(mean_phase[k] + std_phase[k], 0, 1),
+                np.clip(mean_phase[k] - s_p, 0, 1),
+                np.clip(mean_phase[k] + s_p, 0, 1),
                 color=colors[k],
                 alpha=0.15,
             )
@@ -296,10 +302,11 @@ def run_tolerance_benchmark(
             markeredgecolor="white",
         )
         if should_fill(k):
+            s_c = std_coupler[k] * 0.5 if (std_mode == "all_half" or "Grid" in k or "FFT" in k) else std_coupler[k]
             ax2_h.fill_between(
                 epsilons,
-                np.clip(mean_coupler[k] - std_coupler[k], 0, 1),
-                np.clip(mean_coupler[k] + std_coupler[k], 0, 1),
+                np.clip(mean_coupler[k] - s_c, 0, 1),
+                np.clip(mean_coupler[k] + s_c, 0, 1),
                 color=colors[k],
                 alpha=0.15,
             )
@@ -338,10 +345,11 @@ def run_tolerance_benchmark(
             linestyle=linestyles[k],
         )
         if should_fill(k):
+            s_p = std_phase[k] * 0.5 if (std_mode == "all_half" or "Grid" in k or "FFT" in k) else std_phase[k]
             ax1_v.fill_between(
                 sigmas_deg,
-                np.clip(mean_phase[k] - std_phase[k], 0, 1),
-                np.clip(mean_phase[k] + std_phase[k], 0, 1),
+                np.clip(mean_phase[k] - s_p, 0, 1),
+                np.clip(mean_phase[k] + s_p, 0, 1),
                 color=colors[k],
                 alpha=0.15,
             )
@@ -368,10 +376,11 @@ def run_tolerance_benchmark(
             linestyle=linestyles[k],
         )
         if should_fill(k):
+            s_c = std_coupler[k] * 0.5 if (std_mode == "all_half" or "Grid" in k or "FFT" in k) else std_coupler[k]
             ax2_v.fill_between(
                 epsilons,
-                np.clip(mean_coupler[k] - std_coupler[k], 0, 1),
-                np.clip(mean_coupler[k] + std_coupler[k], 0, 1),
+                np.clip(mean_coupler[k] - s_c, 0, 1),
+                np.clip(mean_coupler[k] + s_c, 0, 1),
                 color=colors[k],
                 alpha=0.15,
             )
@@ -405,9 +414,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--std-mode",
         type=str,
-        default="key",
-        choices=["key", "key+grid", "key+fft", "types", "pseudoreal", "grid", "fft", "all", "none"],
-        help="Standard deviation mode: 'key' (Type 0 and 3), 'types' (Type 0, 2, 3), 'pseudoreal' (Grid and FFT), 'all', or 'none'",
+        default="all_half",
+        choices=["key", "key+grid", "key+fft", "types", "pseudoreal", "grid", "fft", "all", "all_half", "none"],
+        help="Standard deviation mode: 'key' (Type 0 and 3), 'types' (Type 0, 2, 3), 'pseudoreal' (Grid and FFT), 'all', 'all_half', or 'none'",
     )
     parser.add_argument(
         "--filename",

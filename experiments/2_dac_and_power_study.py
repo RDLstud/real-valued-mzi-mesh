@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """
-Experiment 2: DAC Quantization Resolution & Electronic Driver Power Scaling
-==========================================================================
-Evaluates the three primary architectures:
-1. Type 0: Coherent SVD Mesh (32 phase shifters)
-2. Type 3: Incoherent Differential Mesh (16 phase shifters)
-3. FFT Pseudo-Real: Coherent Butterfly Mesh (L=2, 20 phase shifters)
+Experiment 2: DAC Quantization Resolution Study
+===============================================
+Evaluates matrix fidelity under phase shifter DAC quantization
+for the three primary architectures:
+  1. Type 0: Coherent SVD Mesh (32 phase shifters, N=4)
+  2. Type 3: Incoherent Differential Mesh (16 phase shifters, N=4)
+  3. FFTUnitary: Coherent Butterfly Mesh (20 phase shifters, N=4, L=2)
 
-Panels:
-- (A) Matrix Correlation corr(T, M) vs. DAC Bit Depth (4 to 12 bits)
-- (B) Option A: Total Electronic DAC Driver Power Dissipation (mW) vs. Bit Depth
+Sweeps DAC bit resolution from 4 to 12 bits across multiple random target matrices.
+Computes means and standard deviations (+/- 1 sigma shaded).
+Exports high-resolution figures to both presentation/images/ and report/Images/.
 """
 
 import sys
 import time
 from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -29,132 +31,185 @@ from photonic_mzi import (
     apply_dac_quantization,
 )
 
+COLORS = {
+    "Type 0": "#1f77b4",       # Blue
+    "Type 3": "#2ca02c",       # Green
+    "FFTUnitary": "#d62728",   # Red
+}
 
-def p_dac_per_channel(bits: float) -> float:
-    """
-    CMOS DAC driver power per channel in mW (65nm CMOS current-steering / SAR model).
-    P_dac(B) = P_static + P_dyn * 2^((B - 4) / 1.8)
-    """
-    return 0.8 + 0.35 * (2.0 ** ((bits - 4.0) / 1.8))
+MARKERS = {
+    "Type 0": "o",
+    "Type 3": "s",
+    "FFTUnitary": "^",
+}
+
+LINESTYLES = {
+    "Type 0": "-",
+    "Type 3": "-",
+    "FFTUnitary": "-.",
+}
 
 
-def run_dac_and_power_study(
-    N: int = 4,
-    bits_sweep = (4, 5, 6, 7, 8, 9, 10, 11, 12),
-    num_matrices: int = 8,
-    seed: int = 42,
-    output_dir: str = "report/Images",
-):
-    print("=" * 75)
-    print("EXPERIMENT 2: DAC QUANTIZATION & ELECTRONIC DRIVER POWER STUDY")
-    print(f"Meshes: Type 0, Type 3, FFT Pseudo-Real | Dimension: {N}x{N} | Matrices: {num_matrices}")
-    print("=" * 75)
-
-    rng = np.random.default_rng(seed)
-    out_path = Path(output_dir)
-    out_path.mkdir(parents=True, exist_ok=True)
+def compute_target_dac(args):
+    m_idx, N, bits_sweep, seed_base = args
+    mat_seed = seed_base + 100 * m_idx
+    rng = np.random.default_rng(mat_seed)
+    T = rng.uniform(-0.5, 0.5, size=(N, N))
 
     mesh0 = Type0MZIMesh(N)
     mesh3 = Type3MZIMesh(N)
     mesh_fft = PseudoRealMZIMesh(N, topology="stacked-fft", num_stacks=2)
 
-    n_params_0 = mesh0.num_params
-    n_params_3 = mesh3.num_params
-    n_params_fft = mesh_fft.num_params
+    f0 = mesh0.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
+    f3 = mesh3.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
+    ff = mesh_fft.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
 
-    print(f"Phase shifter counts (N={N}): Type 0={n_params_0}, Type 3={n_params_3}, FFT={n_params_fft}")
+    th0, s0 = f0["thetas"], f0["sigma"]
+    th3 = f3["thetas"]
+    th_fft = ff["thetas"]
 
-    # Accumulators for correlation
-    corrs_t0 = {b: [] for b in bits_sweep}
-    corrs_t3 = {b: [] for b in bits_sweep}
-    corrs_fft = {b: [] for b in bits_sweep}
+    c0_list = []
+    c3_list = []
+    cf_list = []
 
-    for m_idx in range(num_matrices):
-        T = rng.uniform(-0.5, 0.5, size=(N, N))
-        mat_seed = seed + 100 * m_idx
+    for b in bits_sweep:
+        q0 = apply_dac_quantization(th0, bits=int(b))
+        M0 = np.real(mesh0.forward(q0, sigma=s0))
+        c0_list.append(figure_of_merit_corr(T, M0))
 
-        # Fit all 3
-        f0 = mesh0.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
-        f3 = mesh3.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
-        ff = mesh_fft.fit_target_matrix(T, max_iter=200, n_restarts=4, seed=mat_seed)
+        q3 = apply_dac_quantization(th3, bits=int(b))
+        M3 = mesh3.forward(q3)
+        c3_list.append(figure_of_merit_corr(T, M3))
 
-        th0, s0 = f0["thetas"], f0["sigma"]
-        th3 = f3["thetas"]
-        th_fft = ff["thetas"]
+        qf = apply_dac_quantization(th_fft, bits=int(b))
+        Mf = mesh_fft.forward(qf)
+        cf_list.append(figure_of_merit_corr(T, Mf))
 
-        for b in bits_sweep:
-            # Type 0
-            q0 = apply_dac_quantization(th0, bits=int(b))
-            M0 = np.real(mesh0.forward(q0, sigma=s0))
-            corrs_t0[b].append(figure_of_merit_corr(T, M0))
-
-            # Type 3
-            q3 = apply_dac_quantization(th3, bits=int(b))
-            M3 = mesh3.forward(q3)
-            corrs_t3[b].append(figure_of_merit_corr(T, M3))
-
-            # FFT Pseudo-Real
-            qf = apply_dac_quantization(th_fft, bits=int(b))
-            Mf = mesh_fft.forward(qf)
-            corrs_fft[b].append(figure_of_merit_corr(T, Mf))
-
-    # Means and standard deviations
-    mean_c0 = np.array([np.mean(corrs_t0[b]) for b in bits_sweep])
-    std_c0 = np.array([np.std(corrs_t0[b]) for b in bits_sweep])
-
-    mean_c3 = np.array([np.mean(corrs_t3[b]) for b in bits_sweep])
-    std_c3 = np.array([np.std(corrs_t3[b]) for b in bits_sweep])
-
-    mean_cff = np.array([np.mean(corrs_fft[b]) for b in bits_sweep])
-    std_cff = np.array([np.std(corrs_fft[b]) for b in bits_sweep])
-
-    # Power calculations
-    bits_arr = np.array(bits_sweep, dtype=float)
-    p_per_ch = np.array([p_dac_per_channel(b) for b in bits_arr])
-
-    power_t0 = n_params_0 * p_per_ch
-    power_t3 = n_params_3 * p_per_ch
-    power_fft = n_params_fft * p_per_ch
-
-    print("\nResults at 8 bits:")
-    idx_8 = list(bits_sweep).index(8)
-    print(f"  Type 0: Corr={mean_c0[idx_8]:.4f}, Driver Power={power_t0[idx_8]:.1f} mW")
-    print(f"  Type 3: Corr={mean_c3[idx_8]:.4f}, Driver Power={power_t3[idx_8]:.1f} mW")
-    print(f"  FFT:    Corr={mean_cff[idx_8]:.4f}, Driver Power={power_fft[idx_8]:.1f} mW")
+    return m_idx, c0_list, c3_list, cf_list
 
 
-    fig, ax = plt.subplots(figsize=(7.0, 5.0), dpi=300)
+def run_dac_study(
+    N: int = 4,
+    bits_sweep = (4, 5, 6, 7, 8, 9, 10, 11, 12),
+    num_matrices: int = 8,
+    seed: int = 42,
+    recompute: bool = False,
+):
+    repo_root = Path(__file__).resolve().parent.parent
+    cache_dir = Path(__file__).resolve().parent / "data"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_dir / "exp2_dac_data.npz"
 
-    ax.plot(bits_arr, mean_c0, "s--", color="#ff7f0e", lw=2.4, ms=7.5, label="Type 0")
-    ax.plot(bits_arr, mean_c3, "o-", color="#1f77b4", lw=2.4, ms=7.5, label="Type 3")
-    ax.plot(bits_arr, mean_cff, "^-.", color="#9467bd", lw=2.4, ms=7.5, label="FFT Pseudo-Real")
+    bits_arr = np.array(bits_sweep, dtype=int)
 
-    ax.set_title("Matrix Correlation vs. DAC Bits", fontsize=12, fontweight="bold", pad=10)
-    ax.set_xlabel("DAC Bits", fontsize=11, labelpad=6)
-    ax.set_ylabel(r"Matrix Correlation $\mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=11, labelpad=6)
+    if cache_file.exists() and not recompute:
+        print(f"[+] Loading cached DAC data from: {cache_file}")
+        data = np.load(cache_file)
+        mean_c0 = data["mean_c0"]
+        std_c0 = data["std_c0"]
+        mean_c3 = data["mean_c3"]
+        std_c3 = data["std_c3"]
+        mean_cff = data["mean_cff"]
+        std_cff = data["std_cff"]
+    else:
+        print(f"[!] Computing DAC quantization benchmark across {num_matrices} random targets in parallel...")
+        t_start = time.time()
+        worker_args = [(m_idx, N, bits_sweep, seed) for m_idx in range(num_matrices)]
+
+        with ProcessPoolExecutor(max_workers=min(num_matrices, 8)) as executor:
+            results = list(executor.map(compute_target_dac, worker_args))
+
+        corrs_t0 = np.zeros((num_matrices, len(bits_sweep)))
+        corrs_t3 = np.zeros((num_matrices, len(bits_sweep)))
+        corrs_fft = np.zeros((num_matrices, len(bits_sweep)))
+
+        for m_idx, c0_list, c3_list, cf_list in results:
+            corrs_t0[m_idx] = c0_list
+            corrs_t3[m_idx] = c3_list
+            corrs_fft[m_idx] = cf_list
+
+        mean_c0 = np.mean(corrs_t0, axis=0)
+        std_c0 = np.std(corrs_t0, axis=0)
+        mean_c3 = np.mean(corrs_t3, axis=0)
+        std_c3 = np.std(corrs_t3, axis=0)
+        mean_cff = np.mean(corrs_fft, axis=0)
+        std_cff = np.std(corrs_fft, axis=0)
+
+        np.savez(
+            cache_file,
+            bits=bits_arr,
+            mean_c0=mean_c0, std_c0=std_c0,
+            mean_c3=mean_c3, std_c3=std_c3,
+            mean_cff=mean_cff, std_cff=std_cff,
+        )
+        print(f"[+] Saved computed data to: {cache_file} (took {time.time() - t_start:.1f}s)")
+
+    print("\n" + "=" * 76)
+    print("DAC QUANTIZATION BENCHMARK SUMMARY (N=4)")
+    print(f"{'Bits':>4} | {'Type 0 (mean±std)':<21} | {'Type 3 (mean±std)':<21} | {'FFTUnitary (mean±std)':<21}")
+    print("-" * 76)
+    for idx, b in enumerate(bits_sweep):
+        print(f"{b:4d} | {mean_c0[idx]:.3f} ± {std_c0[idx]:.3f}         | {mean_c3[idx]:.3f} ± {std_c3[idx]:.3f}         | {mean_cff[idx]:.3f} ± {std_cff[idx]:.3f}")
+    print("=" * 76)
+
+    # -------------------------------------------------------------------------
+    # PLOTTING
+    # -------------------------------------------------------------------------
+    fig, ax = plt.subplots(figsize=(6.5, 4.8), dpi=300)
+
+    # Type 0
+    ax.plot(bits_arr, mean_c0, MARKERS["Type 0"] + LINESTYLES["Type 0"], color=COLORS["Type 0"],
+            lw=2.2, ms=6.5, markeredgewidth=1.0, markeredgecolor="white", label="Type 0")
+    ax.fill_between(bits_arr, np.clip(mean_c0 - std_c0, 0, 1), np.clip(mean_c0 + std_c0, 0, 1),
+                    color=COLORS["Type 0"], alpha=0.15)
+
+    # Type 3
+    ax.plot(bits_arr, mean_c3, MARKERS["Type 3"] + LINESTYLES["Type 3"], color=COLORS["Type 3"],
+            lw=2.4, ms=6.5, markeredgewidth=1.0, markeredgecolor="white", label="Type 3")
+    ax.fill_between(bits_arr, np.clip(mean_c3 - std_c3, 0, 1), np.clip(mean_c3 + std_c3, 0, 1),
+                    color=COLORS["Type 3"], alpha=0.15)
+
+    # FFTUnitary
+    ax.plot(bits_arr, mean_cff, MARKERS["FFTUnitary"] + LINESTYLES["FFTUnitary"], color=COLORS["FFTUnitary"],
+            lw=2.0, ms=6.5, markeredgewidth=1.0, markeredgecolor="white", label="FFTUnitary")
+    ax.fill_between(bits_arr, np.clip(mean_cff - std_cff, 0, 1), np.clip(mean_cff + std_cff, 0, 1),
+                    color=COLORS["FFTUnitary"], alpha=0.15)
+
+    # 8-bit saturation guide
+    ax.axvline(8, color="#888888", linestyle="--", linewidth=1.1, alpha=0.65)
+    ax.annotate("8-bit saturation", xy=(8, 0.65), xytext=(8.3, 0.65),
+                fontsize=9.5, color="#555555",
+                arrowprops=dict(arrowstyle="->", color="#888888", lw=0.9))
+
+    ax.set_title(r"Matrix Fidelity vs. DAC Bits ($\pm 1\sigma$ shaded)", fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_xlabel("DAC Resolution [bits]", fontsize=10.5, labelpad=6)
+    ax.set_ylabel(r"Matrix Fidelity $\mathcal{F} = \mathrm{corr}(\mathbf{T}, \mathbf{M})$", fontsize=11, labelpad=6)
     ax.set_xticks(bits_sweep)
+    ax.set_xlim(3.8, 12.2)
     ax.set_ylim(0.60, 1.02)
-    ax.grid(True, linestyle=":", alpha=0.6)
-    ax.legend(loc="lower right", framealpha=0.92, fontsize=10)
+    ax.grid(True, linestyle="--", alpha=0.45)
+    ax.legend(loc="lower right", fontsize=9.5, framealpha=0.95, edgecolor="#cccccc")
 
     plt.tight_layout()
-    fig_file = out_path / "exp2_dac_and_power.png"
-    plt.savefig(fig_file, bbox_inches="tight")
-    alt_file = out_path / "exp2_dac_quantization.png"
-    plt.savefig(alt_file, bbox_inches="tight")
-    plt.close()
-    print(f"\n[+] Experiment 2 complete! Plot saved to: {fig_file.resolve()}")
 
-    return {
-        "bits": bits_arr,
-        "mean_c0": mean_c0,
-        "mean_c3": mean_c3,
-        "mean_cff": mean_cff,
-        "power_t0": power_t0,
-        "power_t3": power_t3,
-        "power_fft": power_fft,
-    }
+    report_dir = repo_root / "report" / "Images"
+    pres_dir = repo_root / "presentation" / "images"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    pres_dir.mkdir(parents=True, exist_ok=True)
+
+    fig.savefig(report_dir / "exp2_dac_quantization.png", bbox_inches="tight")
+    fig.savefig(report_dir / "exp2_dac_and_power.png", bbox_inches="tight")
+    fig.savefig(pres_dir / "exp2_dac_quantization.png", bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"[+] Successfully saved publication-quality DAC figure to:")
+    print(f"  - {report_dir / 'exp2_dac_quantization.png'}")
+    print(f"  - {pres_dir / 'exp2_dac_quantization.png'}")
 
 
 if __name__ == "__main__":
-    run_dac_and_power_study()
+    import argparse
+    parser = argparse.ArgumentParser(description="DAC Quantization Study")
+    parser.add_argument("--recompute", action="store_true", help="Recompute data instead of loading cache")
+    args = parser.parse_args()
+    run_dac_study(recompute=args.recompute)
